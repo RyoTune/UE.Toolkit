@@ -31,6 +31,12 @@ public class TypeFactory(IUnrealFactory factory, IUnrealMemory memory,
         return (nint)Alloc;   
     }
     
+    internal override bool CreateClassParam(string Name, int Size, out IFClassParams? Out)
+    {
+        Out = null;
+        return true;
+    }
+    
     // UScriptStruct::ICppStructOps
     private unsafe void CreateCppStructOpsVtable()
     {

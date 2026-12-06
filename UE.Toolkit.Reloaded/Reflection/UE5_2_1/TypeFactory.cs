@@ -24,6 +24,12 @@ public class TypeFactory(IUnrealFactory factory, IUnrealMemory memory,
     private const uint CPP_STRUCT_OPS_ALIGNMENT = 0x8;
     private const nint CPP_STRUCT_OPS_VTABLE_SIZE = 20;
     
+    internal override bool CreateClassParam(string Name, int Size, out IFClassParams? Out)
+    {
+        Out = null;
+        return true;
+    }
+    
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static unsafe nint InitializeCppStructOps()
     {

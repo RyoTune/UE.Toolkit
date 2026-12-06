@@ -48,6 +48,7 @@ public interface IUnrealFactory
     IFFieldVariant CreateFFieldVariant(nint ptr);
 
     IFStructParams CreateFStructParams(nint ptr);
+    IFClassParams CreateFClassParams(nint ptr);
     IFPropertyParams CreateFPropertyParams(nint ptr);
     IFGenericPropertyParams CreateFGenericPropertyParams(nint ptr);
 

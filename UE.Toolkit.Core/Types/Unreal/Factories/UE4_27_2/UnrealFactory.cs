@@ -20,6 +20,7 @@ using FArrayProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FArrayProperty;
 using FBoolProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FBoolProperty;
 using FByteProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FByteProperty;
 using FClassProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FClassProperty;
+using FClassParams = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FClassParams;
 using FDelegateProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FDelegateProperty;
 using FEnumProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FEnumProperty;
 using FField = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FField;
@@ -138,6 +139,8 @@ public class UnrealFactory : BaseUnrealFactory
     public override IFFieldVariant CreateFFieldVariant(nint ptr) => new FFieldVariantUE4_27_2(ptr, this);
     
     public override IFStructParams CreateFStructParams(nint ptr) => new FStructParamsUE4_27_2(ptr, this);
+
+    public override IFClassParams CreateFClassParams(nint ptr) => new FClassParamsUE4_27_2(ptr, this);
     
     public override IFPropertyParams CreateFPropertyParams(nint ptr) => new FPropertyParamsUE4_27_2(ptr, this);
     
@@ -665,6 +668,14 @@ public unsafe class FStructParamsUE4_27_2(nint ptr, IUnrealFactory factory) : IF
     }
 
     public IEnumerable<IFPropertyParams> Properties => new FPropertyParamEnumerator(this);
+}
+
+public unsafe class FClassParamsUE4_27_2(nint ptr, IUnrealFactory factory) : IFClassParams
+{
+    private readonly FClassParams* _self = (FClassParams*)ptr;
+    protected readonly IUnrealFactory _factory = factory;
+        
+    public nint Ptr => (nint)_self;
 }
 
 public unsafe class FPropertyParamsUE4_27_2(nint ptr, IUnrealFactory factory) : IFPropertyParams

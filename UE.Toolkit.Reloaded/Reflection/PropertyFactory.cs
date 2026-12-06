@@ -98,7 +98,6 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
         Action<IFProperty, int, PropertyVisibility> Callback)
         where TProperty : unmanaged
     {
-        Log.Information($"CreatePropertyInner: Class = {Class}, Name = {Name}, Offset = {Offset}, PropName = {PropertyName}, Visibility = {Visibility}");
         NewProperty = null;
         if (!TryGetClassAndProperty(Class, PropertyName, out var ClassReflection, out var PropertyClass))
             return false;

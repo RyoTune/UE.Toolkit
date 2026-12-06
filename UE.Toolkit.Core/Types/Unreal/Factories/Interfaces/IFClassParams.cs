@@ -2,7 +2,7 @@
 
 public interface IFClassParams : IPtr
 {
-    nint ClassNoRegisterFunc { get; }
-    string Name { get; }
-    IEnumerable<IFPropertyParams> Properties { get; }
+    // nint ClassNoRegisterFunc { get; }
+    // string Name { get; }
+    // IEnumerable<IFPropertyParams> Properties { get; }
 }
