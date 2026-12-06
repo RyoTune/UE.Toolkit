@@ -2,6 +2,8 @@
 using System.Runtime.InteropServices;
 using UE.Toolkit.Core.Types.Unreal.Factories;
 using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
+using UE.Toolkit.Core.Types.Unreal.UE4_27_2;
+using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
 using UE.Toolkit.Interfaces;
 using UE.Toolkit.Reloaded.Reflection.Common;
 using ICppStructOps = UE.Toolkit.Core.Types.Unreal.UE5_4_4.ICppStructOps;
@@ -26,6 +28,39 @@ public class TypeFactory(IUnrealFactory factory, IUnrealMemory memory,
     private static uint CurrentCppStructOpsSize;
     private const uint CPP_STRUCT_OPS_ALIGNMENT = 0x8;
     private const nint CPP_STRUCT_OPS_VTABLE_SIZE = 39;
+
+    private unsafe FCppClassTypeInfoStatic* CppClassInfoDefault;
+
+    /*
+    internal override unsafe bool CreateClassParam(string Name, int Size,
+        List<IFPropertyParams> Fields, out IFClassParams? Out)
+    {
+        if (CppClassInfoDefault == null)
+        {
+            CppClassInfoDefault = (FCppClassTypeInfoStatic*)Marshal.AllocHGlobal(sizeof(FCppClassTypeInfoStatic));
+            CppClassInfoDefault->bIsAbstract = false;
+        }
+        var pProperties = (FPropertyParamsBase**)Memory.MallocZeroed(Marshal.SizeOf<nint>() * Fields.Count);
+        var ClassParamStatic = (FClassParams*)Memory.MallocZeroed(Marshal.SizeOf<FClassParams>());
+        var nameUtf8 = Marshal.StringToHGlobalAnsi(Name);
+        ClassParamStatic->ClassNoRegisterFunc = nint.Zero; // StaticClass
+        ClassParamStatic->ClassConfigNameUTF8 = nameUtf8;
+        ClassParamStatic->CppClassInfo = CppClassInfoDefault;
+        ClassParamStatic->DependencySingletonFuncs = nint.Zero;
+        ClassParamStatic->FunctionLinks = nint.Zero;
+        ClassParamStatic->Properties = pProperties;
+        ClassParamStatic->ImplementedInterfaces = nint.Zero;
+        ClassParamStatic->NumDependencySingletons = 0;
+        ClassParamStatic->NumFunctions = 0;
+        ClassParamStatic->NumProperties = Fields.Count;
+        ClassParamStatic->NumImplementedInterfaces = 0;
+        ClassParamStatic->ClassFlags = EClassFlags.Native; // HasInstancedReference?
+        foreach (var (i, Field) in Fields.Select((x, i) => (i, x)))
+            ClassParamStatic->Properties[i] = (FPropertyParamsBase*)Field.Ptr;
+        Out = null;
+        return true;
+    }
+    */
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static unsafe nint InitializeCppStructOps()
@@ -97,6 +132,7 @@ public class TypeFactory(IUnrealFactory factory, IUnrealMemory memory,
         StructParamStatic->AlignOf = CPP_STRUCT_OPS_ALIGNMENT; // alignof(nint)
         StructParamStatic->Properties = pProperties;
         StructParamStatic->NumProperties = Fields.Count;
+        // StructParamStatic->NumProperties = 0;
         StructParamStatic->ObjectFlags = EObjectFlags.RF_Public | EObjectFlags.RF_MarkAsNative | EObjectFlags.RF_Transient;
         StructParamStatic->StructFlags = EStructFlags.STRUCT_Native;
         foreach (var (i, Field) in Fields.Select((x, i) => (i, x)))

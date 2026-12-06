@@ -184,13 +184,13 @@ public class UnrealMethods : IUnrealMethods
         Alloc = nint.Zero;
         if (!Classes.GetClassInfoFromClass<TObject>(out var Reflection))
         {
-            Log.Warning($"ProcessEvent: Could not retrieve reflection information for {nameof(TObject)}");
+            Log.Warning($"ProcessEvent: Could not retrieve reflection information for {typeof(TObject).Name}");
             return false;
         }
         Function = Reflection.GetFunction(Name);
         if (Function == null)
         {
-            Log.Warning($"ProcessEvent: Could not find function in {nameof(TObject)} named {Name}");
+            Log.Warning($"ProcessEvent: Could not find function in {typeof(TObject).Name} named {Name}");
             return false;
         }
         // Create allocation
@@ -219,7 +219,7 @@ public class UnrealMethods : IUnrealMethods
                 // var PropName = Property.ClassPrivate.Name;
                 if (Parameter.ExpectedSize != Property.ElementSize)
                 {
-                    Log.Warning($"Could not invoke method {Name} on object with type {nameof(TObject)}: Type for parameter {Index} does not match.");
+                    Log.Warning($"Could not invoke method {Name} on object with type {typeof(TObject).Name}: Type for parameter {Index} does not match.");
                     return false;
                 }   
             }

@@ -1,19 +1,17 @@
 ﻿using System.Runtime.InteropServices;
-using Reloaded.Hooks.Definitions;
 using UE.Toolkit.Core.Types.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.Factories;
 using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
 using UE.Toolkit.Interfaces;
-using UE.Toolkit.Reloaded.Common;
-using UE.Toolkit.Reloaded.Reflection.UE5_4_4;
+// ReSharper disable InconsistentNaming
 
 namespace UE.Toolkit.Reloaded.Reflection;
 
 public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory memory, 
     IUnrealClasses classes, IPropertyFlagsBuilder flags)
 {
-    private Dictionary<string, FName>? PropertyNames = null;
+    private Dictionary<string, FName>? PropertyNames;
     
     // Lazy load property name cache, we need to do this to ensure that FName::FName() is valid
     private static Dictionary<string, FName> InitializePropertyNames() => new()
@@ -60,17 +58,17 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
     {
         FieldClass = null;
         PropertyNames ??= InitializePropertyNames();
-        return PropertyNames!.TryGetValue(Name, out var SerialName) 
+        return PropertyNames.TryGetValue(Name, out var SerialName) 
                && Classes.GetFieldClassGlobal(SerialName, out FieldClass);
     }
     
-    protected bool TryGetClassAndProperty<TOwner>(string PropertyName, out IUStruct? Reflection,
-        out FieldClassGlobal? PropertyClass) where TOwner: unmanaged
+    protected bool TryGetClassAndProperty(string ClassName, string PropertyName, out IUStruct? Reflection,
+        out FieldClassGlobal? PropertyClass)
     {
         Reflection = null;
         PropertyClass = null;
-        var IsClass = Classes.GetClassInfoFromClass<TOwner>(out var ClassReflection);
-        var IsStruct = Classes.GetScriptStructInfoFromType<TOwner>(out var StructReflection);
+        var IsClass = Classes.GetClassInfoFromName(ClassName, out var ClassReflection);
+        var IsStruct = Classes.GetScriptStructInfoFromName(ClassName, out var StructReflection);
         GetProperty(PropertyName, out PropertyClass);
         if ((!IsClass && !IsStruct) || PropertyClass == null) return false;
         Reflection = IsClass ? ClassReflection : StructReflection;
@@ -95,14 +93,14 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
     protected abstract void SetTextPropertyFields<T>(IFProperty Property, int Offset, PropertyVisibility Visibility)
         where T : unmanaged;
 
-    private bool CreatePropertyInner<TOwner, TProperty>(out IFProperty? NewProperty,
-        string Name, int Offset, string PropertyName, PropertyVisibility Visibility,
+    private bool CreatePropertyInner<TProperty>(out IFProperty? NewProperty,
+        string Class, string Name, int Offset, string PropertyName, PropertyVisibility Visibility,
         Action<IFProperty, int, PropertyVisibility> Callback)
-        where TOwner : unmanaged
         where TProperty : unmanaged
     {
+        Log.Information($"CreatePropertyInner: Class = {Class}, Name = {Name}, Offset = {Offset}, PropName = {PropertyName}, Visibility = {Visibility}");
         NewProperty = null;
-        if (!TryGetClassAndProperty<TOwner>(PropertyName, out var ClassReflection, out var PropertyClass))
+        if (!TryGetClassAndProperty(Class, PropertyName, out var ClassReflection, out var PropertyClass))
             return false;
         var Alloc = Memory.Malloc(Marshal.SizeOf<TProperty>(), FIELD_ALIGNMENT);
         SetPropertySuperFields(Factory.CreateFField(Alloc), Name, ClassReflection!, PropertyClass!);
@@ -112,28 +110,25 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
         return true;
     }
     
-    protected bool CreateCopyPropertyInner<TOwner, TField, TProperty>(out IFProperty? NewProperty,
-        string Name, int Offset, string PropertyName, PropertyVisibility Visibility)
-        where TOwner : unmanaged
+    protected bool CreateCopyPropertyInner<TField, TProperty>(out IFProperty? NewProperty,
+        string Class, string Name, int Offset, string PropertyName, PropertyVisibility Visibility)
         where TField : unmanaged
         where TProperty : unmanaged
-        => CreatePropertyInner<TOwner, TProperty>(out NewProperty, Name,
+        => CreatePropertyInner<TProperty>(out NewProperty, Class, Name,
             Offset, PropertyName, Visibility, SetCopyPropertyFields<TField>);
     
-    protected bool CreateStringPropertyInner<TOwner, TField, TProperty>(out IFProperty? NewProperty,
-        string Name, int Offset, string PropertyName, PropertyVisibility Visibility)
-        where TOwner : unmanaged
+    protected bool CreateStringPropertyInner<TField, TProperty>(out IFProperty? NewProperty,
+        string Class, string Name, int Offset, string PropertyName, PropertyVisibility Visibility)
         where TField : unmanaged
         where TProperty : unmanaged
-        => CreatePropertyInner<TOwner, TProperty>(out NewProperty, Name,
+        => CreatePropertyInner<TProperty>(out NewProperty, Class, Name,
             Offset, PropertyName, Visibility, SetStringPropertyFields<TField>);
     
-    protected bool CreateTextPropertyInner<TOwner, TField, TProperty>(out IFProperty? NewProperty,
-        string Name, int Offset, string PropertyName, PropertyVisibility Visibility)
-        where TOwner : unmanaged
+    protected bool CreateTextPropertyInner<TField, TProperty>(out IFProperty? NewProperty,
+        string Class, string Name, int Offset, string PropertyName, PropertyVisibility Visibility)
         where TField : unmanaged
         where TProperty : unmanaged
-        => CreatePropertyInner<TOwner, TProperty>(out NewProperty, Name,
+        => CreatePropertyInner<TProperty>(out NewProperty, Class, Name,
             Offset, PropertyName, Visibility, SetTextPropertyFields<TField>);
     
     #endregion
@@ -186,11 +181,11 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
 
     protected abstract void SetBoolPropertyFields(IFBoolProperty Property, BooleanMask Mask);
     
-    protected bool CreateBoolPropertyInner<TOwner>(out IFBoolProperty? NewProperty, string Name, int Offset, 
-        PropertyVisibility Visibility, BooleanMask Mask) where TOwner: unmanaged
+    protected bool CreateBoolPropertyInner(out IFBoolProperty? NewProperty, string Class, string Name, int Offset, 
+        PropertyVisibility Visibility, BooleanMask Mask)
     {
         NewProperty = null;
-        if (!CreateCopyPropertyInner<TOwner, byte, FBoolProperty>(out var BaseProperty, Name, Offset, 
+        if (!CreateCopyPropertyInner<byte, FBoolProperty>(out var BaseProperty, Class, Name, Offset, 
                 "BoolProperty", Visibility))
             return false;
         NewProperty = Factory.CreateFBoolProperty(BaseProperty!.Ptr);
@@ -250,82 +245,120 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
     #endregion
    
     #region PUBLIC INTERFACE
-    
-    public abstract bool CreateI8<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
-        PropertyVisibility Visibility) where TOwner: unmanaged;
-    
-    public abstract bool CreateI16<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
-        PropertyVisibility Visibility) where TOwner: unmanaged;
-    
-    public abstract bool CreateI32<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
-        PropertyVisibility Visibility) where TOwner: unmanaged;
-    
-    public abstract bool CreateI64<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
-        PropertyVisibility Visibility) where TOwner: unmanaged;
-    
-    public abstract bool CreateU8<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
-        PropertyVisibility Visibility) where TOwner: unmanaged;
-    
-    public abstract bool CreateU16<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
-        PropertyVisibility Visibility) where TOwner: unmanaged;
-    
-    public abstract bool CreateU32<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
-        PropertyVisibility Visibility) where TOwner: unmanaged;
-    
-    public abstract bool CreateU64<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
-        PropertyVisibility Visibility) where TOwner: unmanaged;
-    
-    public abstract bool CreateF32<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
-        PropertyVisibility Visibility) where TOwner: unmanaged;
-    
-    public abstract bool CreateF64<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
-        PropertyVisibility Visibility) where TOwner: unmanaged;
+
+    public bool CreateI8<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility) where TOwner : unmanaged => CreateI8(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+
+    public abstract bool CreateI8(out IFProperty? NewProperty, string Class, string Name, int Offset,
+        PropertyVisibility Visibility);
     
     public abstract bool CreateI8(out IFProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility);
+    
+    public bool CreateI16<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility) where TOwner: unmanaged => CreateI16(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+
+    public abstract bool CreateI16(out IFProperty? NewProperty, string Class, string Name, int Offset,
         PropertyVisibility Visibility);
     
     public abstract bool CreateI16(out IFProperty? NewProperty, string Name, int Offset,
         PropertyVisibility Visibility);
     
+    public bool CreateI32<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility) where TOwner: unmanaged => CreateI32(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+    
+    public abstract bool CreateI32(out IFProperty? NewProperty, string Class, string Name, int Offset,
+        PropertyVisibility Visibility);
+    
     public abstract bool CreateI32(out IFProperty? NewProperty, string Name, int Offset,
         PropertyVisibility Visibility);
     
+    public bool CreateI64<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility) where TOwner: unmanaged => CreateI64(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+    
+    public abstract bool CreateI64(out IFProperty? NewProperty, string Class, string Name, int Offset,
+        PropertyVisibility Visibility);
+        
     public abstract bool CreateI64(out IFProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility);
+    
+    public bool CreateU8<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility) where TOwner: unmanaged => CreateU8(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+    
+    public abstract bool CreateU8(out IFProperty? NewProperty, string Class, string Name, int Offset,
         PropertyVisibility Visibility);
     
     public abstract bool CreateU8(out IFProperty? NewProperty, string Name, int Offset,
         PropertyVisibility Visibility);
     
+    public bool CreateU16<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility) where TOwner: unmanaged => CreateU16(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+    
+    public abstract bool CreateU16(out IFProperty? NewProperty, string Class, string Name, int Offset,
+        PropertyVisibility Visibility);
+    
     public abstract bool CreateU16(out IFProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility);
+    
+    public bool CreateU32<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility) where TOwner: unmanaged => CreateU32(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+    
+    public abstract bool CreateU32(out IFProperty? NewProperty, string Class, string Name, int Offset,
         PropertyVisibility Visibility);
     
     public abstract bool CreateU32(out IFProperty? NewProperty, string Name, int Offset,
         PropertyVisibility Visibility);
     
+    public bool CreateU64<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility) where TOwner: unmanaged => CreateU64(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+    
+    public abstract bool CreateU64(out IFProperty? NewProperty, string Class, string Name, int Offset,
+        PropertyVisibility Visibility);
+    
     public abstract bool CreateU64(out IFProperty? NewProperty, string Name, int Offset,
         PropertyVisibility Visibility);
     
+    public bool CreateF32<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility) where TOwner: unmanaged => CreateF32(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+    
+    public abstract bool CreateF32(out IFProperty? NewProperty, string Class, string Name, int Offset,
+        PropertyVisibility Visibility);
+    
     public abstract bool CreateF32(out IFProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility);
+    
+    public bool CreateF64<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility) where TOwner: unmanaged => CreateF64(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+    
+    public abstract bool CreateF64(out IFProperty? NewProperty, string Class, string Name, int Offset,
         PropertyVisibility Visibility);
     
     public abstract bool CreateF64(out IFProperty? NewProperty, string Name, int Offset,
         PropertyVisibility Visibility);
     
     public bool CreateCBool<TOwner>(out IFBoolProperty? NewProperty, string Name, int Offset, 
-        PropertyVisibility Visibility) where TOwner: unmanaged
-        => CreateBoolPropertyInner<TOwner>(out NewProperty, Name, Offset, Visibility, new(1, 255));
+        PropertyVisibility Visibility) where TOwner : unmanaged
+        => CreateCBool(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+    
+    public bool CreateCBool(out IFBoolProperty? NewProperty, string Class, string Name, int Offset, 
+        PropertyVisibility Visibility)
+        => CreateBoolPropertyInner(out NewProperty, Class, Name, Offset, Visibility, new(1, 255));
     
     public bool CreateCBool(out IFBoolProperty? NewProperty, string Name, int Offset, 
         PropertyVisibility Visibility)
         => CreateBoolPropertyInner(out NewProperty, Name, Offset, Visibility, new(1, 255));
 
-    public bool CreateBitBool<TOwner>(out IFBoolProperty? NewProperty, string Name, int Offset, 
-        int Bit, PropertyVisibility Visibility) where TOwner: unmanaged
+    public bool CreateBitBool<TOwner>(out IFBoolProperty? NewProperty, string Name, int Offset,
+        int Bit, PropertyVisibility Visibility) where TOwner : unmanaged
+        => CreateBitBool(out NewProperty, typeof(TOwner).Name, Name, Offset, Bit, Visibility);
+
+    public bool CreateBitBool(out IFBoolProperty? NewProperty, string Class, string Name, int Offset, 
+        int Bit, PropertyVisibility Visibility)
     {
         NewProperty = null;
         if (Bit > 7) return false;
         var Mask = (byte)(1 << Bit);
-        return CreateBoolPropertyInner<TOwner>(out NewProperty, Name, Offset, Visibility, new(Mask, Mask));
+        return CreateBoolPropertyInner(out NewProperty, Class, Name, Offset, Visibility, new(Mask, Mask));
     }
     
     public bool CreateBitBool(out IFBoolProperty? NewProperty, string Name, int Offset, 
@@ -337,9 +370,14 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
         return CreateBoolPropertyInner(out NewProperty, Name, Offset, Visibility, new(Mask, Mask));
     }
 
-    public abstract bool CreateStruct<TOwner, TField>(out IFStructProperty? NewProperty,
+    public bool CreateStruct<TOwner, TField>(out IFStructProperty? NewProperty,
         string Name, int Offset, PropertyVisibility Visibility)
         where TOwner : unmanaged
+        where TField : unmanaged
+        => CreateStruct<TField>(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+
+    public abstract bool CreateStruct<TField>(out IFStructProperty? NewProperty,
+        string Class, string Name, int Offset, PropertyVisibility Visibility)
         where TField : unmanaged;
     
     public abstract bool CreateStruct<TField>(out IFStructProperty? NewProperty,
@@ -352,9 +390,14 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
     public abstract bool CreateStructDTSpecial(out IFObjectProperty? NewProperty,
         string Name, string TypeName, int Offset, PropertyVisibility Visibility);
     
-    public abstract bool CreateObject<TOwner, TField>(out IFObjectProperty? NewProperty,
+    public bool CreateObject<TOwner, TField>(out IFObjectProperty? NewProperty,
         string Name, int Offset, PropertyVisibility Visibility)
         where TOwner : unmanaged
+        where TField : unmanaged
+        => CreateObject<TField>(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+    
+    public abstract bool CreateObject<TField>(out IFObjectProperty? NewProperty,
+        string Class, string Name, int Offset, PropertyVisibility Visibility)
         where TField : unmanaged;
     
     public abstract bool CreateObject<TField>(out IFObjectProperty? NewProperty,
@@ -363,52 +406,87 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
 
     public abstract bool CreateObject(out IFObjectProperty? NewProperty,
         string Name, string TypeName, int Offset, PropertyVisibility Visibility);
-
-    public bool CreateClass<TOwner, TField>(out IFClassProperty? NewProperty,
+    
+    public bool CreateClass<TClass, TField>(out IFClassProperty? NewProperty,
         string Name, int Offset, PropertyVisibility Visibility)
-        where TOwner : unmanaged
+        where TClass : unmanaged
+        where TField : unmanaged
+        => CreateClass<TField>(out NewProperty, typeof(TClass).Name, Name, Offset, Visibility);
+
+    public bool CreateClass<TField>(out IFClassProperty? NewProperty,
+        string Class, string Name, int Offset, PropertyVisibility Visibility)
         where TField : unmanaged
     {
         NewProperty = null;
-        if (!CreateObject<TOwner, TField>(out var ObjectProperty, Name, Offset, Visibility))
+        if (!CreateObject<TField>(out var ObjectProperty, Class, Name, Offset, Visibility))
             return false;
         NewProperty = Factory.CreateFClassProperty(ObjectProperty!.Ptr);
         return true;
     }
     
-    public abstract bool CreateName<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
-        PropertyVisibility Visibility) where TOwner: unmanaged;
+    public bool CreateName<TOwner>(out IFProperty? NewProperty,
+        string Name, int Offset, PropertyVisibility Visibility)
+        where TOwner : unmanaged
+        => CreateName(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
     
-    public abstract bool CreateString<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
-        PropertyVisibility Visibility) where TOwner: unmanaged;
-    
-    public abstract bool CreateText<TOwner>(out IFProperty? NewProperty, string Name, int Offset,
-        PropertyVisibility Visibility) where TOwner: unmanaged;
+    public abstract bool CreateName(out IFProperty? NewProperty, string Class, string Name, int Offset,
+        PropertyVisibility Visibility);
     
     public abstract bool CreateName(out IFProperty? NewProperty, string Name, int Offset,
         PropertyVisibility Visibility) ;
+
+    public bool CreateString<TOwner>(out IFProperty? NewProperty,
+        string Name, int Offset, PropertyVisibility Visibility)
+        where TOwner : unmanaged
+        => CreateString(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+    
+    public abstract bool CreateString(out IFProperty? NewProperty, string Class, string Name, int Offset,
+        PropertyVisibility Visibility);
     
     public abstract bool CreateString(out IFProperty? NewProperty, string Name, int Offset,
         PropertyVisibility Visibility) ;
+
+    public bool CreateText<TOwner>(out IFProperty? NewProperty,
+        string Name, int Offset, PropertyVisibility Visibility)
+        where TOwner : unmanaged
+        => CreateText(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+    
+    public abstract bool CreateText(out IFProperty? NewProperty, string Class, string Name, int Offset,
+        PropertyVisibility Visibility);
     
     public abstract bool CreateText(out IFProperty? NewProperty, string Name, int Offset,
         PropertyVisibility Visibility) ;
+    
+    public bool CreateArray<TOwner>(out IFArrayProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility, IFProperty Inner)
+        where TOwner: unmanaged
+        => CreateArray(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility, Inner);
 
-    public abstract bool CreateArray<TObject>(out IFArrayProperty? NewProperty, string Name, int Offset,
-        PropertyVisibility Visibility, IFProperty Inner) where TObject : unmanaged;
+    public abstract bool CreateArray(out IFArrayProperty? NewProperty, string Class, string Name, int Offset,
+        PropertyVisibility Visibility, IFProperty Inner);
 
     public abstract bool CreateArray(out IFArrayProperty? NewProperty, string Name, int Offset,
         PropertyVisibility Visibility, IFProperty Inner);
     
-    public abstract bool CreateMap<TObject>(out IFMapProperty? NewProperty, string Name, int Offset,
-        PropertyVisibility Visibility, IFProperty Key, IFProperty Value) where TObject : unmanaged;
+    public bool CreateMap<TOwner>(out IFMapProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility, IFProperty Key, IFProperty Value)
+        where TOwner: unmanaged
+        => CreateMap(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility, Key, Value);
+
+    public abstract bool CreateMap(out IFMapProperty? NewProperty, string Class, string Name, int Offset,
+        PropertyVisibility Visibility, IFProperty Key, IFProperty Value);
     
     public abstract bool CreateMap(out IFMapProperty? NewProperty, string Name, int Offset,
         PropertyVisibility Visibility, IFProperty Key, IFProperty Value);
-     
-    public abstract bool CreateEnum<TOwner, TEnum>(out IFEnumProperty? NewProperty, string Name, int Offset,
+    
+    public bool CreateEnum<TOwner, TEnum>(out IFEnumProperty? NewProperty, string Name, int Offset,
         PropertyVisibility Visibility)
-        where TOwner : unmanaged
+        where TOwner: unmanaged
+        where TEnum: unmanaged 
+        => CreateEnum<TEnum>(out NewProperty, typeof(TOwner).Name, Name, Offset, Visibility);
+     
+    public abstract bool CreateEnum<TEnum>(out IFEnumProperty? NewProperty, string Class, string Name, int Offset,
+        PropertyVisibility Visibility)
         where TEnum : unmanaged;
     
     protected delegate bool CreateEnumUnderlyingType(out IFProperty? Property, string Name, int Offset,
@@ -449,4 +527,285 @@ public struct BooleanMask(byte byteMask, byte fieldMask)
 {
     public byte ByteMask { get; } = byteMask;
     public byte FieldMask { get; } = fieldMask;
+}
+
+public abstract class PropertyFactoryDefault(
+    IUnrealFactory factory,
+    IUnrealMemory memory,
+    IUnrealClasses classes,
+    IPropertyFlagsBuilder flags)
+    : BasePropertyFactory(factory, memory, classes, flags)
+{
+     public override bool CreateI8(out IFProperty? NewProperty, string Class, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<byte, FProperty>(out NewProperty, Class, Name, Offset, "Int8Property", Visibility);
+    
+    public override bool CreateI16(out IFProperty? NewProperty, string Class, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<short, FProperty>(out NewProperty, Class, Name, Offset, "Int16Property", Visibility);
+    
+    public override bool CreateI32(out IFProperty? NewProperty, string Class, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<int, FProperty>(out NewProperty, Class, Name, Offset, "IntProperty", Visibility);
+    
+    public override bool CreateI64(out IFProperty? NewProperty, string Class, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<long, FProperty>(out NewProperty, Class, Name, Offset, "Int64Property", Visibility);
+    
+    public override bool CreateU8(out IFProperty? NewProperty, string Class, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<byte, FProperty>(out NewProperty, Class, Name, Offset, "Int8Property", Visibility);
+    
+    public override bool CreateU16(out IFProperty? NewProperty, string Class, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<short, FProperty>(out NewProperty, Class, Name, Offset, "UInt16Property", Visibility);
+    
+    public override bool CreateU32(out IFProperty? NewProperty, string Class, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<int, FProperty>(out NewProperty, Class, Name, Offset, "UInt32Property", Visibility);
+    
+    public override bool CreateU64(out IFProperty? NewProperty, string Class, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<long, FProperty>(out NewProperty, Class, Name, Offset, "UInt64Property", Visibility);
+    
+    public override bool CreateF32(out IFProperty? NewProperty, string Class, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<float, FProperty>(out NewProperty, Class, Name, Offset, "FloatProperty", Visibility);
+    
+    public override bool CreateF64(out IFProperty? NewProperty, string Class, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<double, FProperty>(out NewProperty, Class, Name, Offset, "DoubleProperty", Visibility);
+    
+    public override bool CreateI8(out IFProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<byte, FProperty>(out NewProperty, Name, Offset, "Int8Property", Visibility);
+    
+    public override bool CreateI16(out IFProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<short, FProperty>(out NewProperty, Name, Offset, "Int16Property", Visibility);
+    
+    public override bool CreateI32(out IFProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<int, FProperty>(out NewProperty, Name, Offset, "IntProperty", Visibility);
+    
+    public override bool CreateI64(out IFProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<long, FProperty>(out NewProperty, Name, Offset, "Int64Property", Visibility);
+    
+    public override bool CreateU8(out IFProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<byte, FProperty>(out NewProperty, Name, Offset, "Int8Property", Visibility);
+    
+    public override bool CreateU16(out IFProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<short, FProperty>(out NewProperty, Name, Offset, "UInt16Property", Visibility);
+    
+    public override bool CreateU32(out IFProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<int, FProperty>(out NewProperty, Name, Offset, "UInt32Property", Visibility);
+    
+    public override bool CreateU64(out IFProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<long, FProperty>(out NewProperty, Name, Offset, "UInt64Property", Visibility);
+    
+    public override bool CreateF32(out IFProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<float, FProperty>(out NewProperty, Name, Offset, "FloatProperty", Visibility);
+    
+    public override bool CreateF64(out IFProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<double, FProperty>(out NewProperty, Name, Offset, "DoubleProperty", Visibility);
+    
+    public override bool CreateName(out IFProperty? NewProperty, string Class, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<FName, FProperty>(out NewProperty, Class, Name, Offset, "NameProperty", Visibility);
+    
+    public override bool CreateName(out IFProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateCopyPropertyInner<FName, FProperty>(out NewProperty, Name, Offset, "NameProperty", Visibility);
+    
+    public override bool CreateString(out IFProperty? NewProperty, string Class, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateStringPropertyInner<FName, FProperty>(out NewProperty, Class, Name, Offset, "StrProperty", Visibility);
+    
+    public override bool CreateString(out IFProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateStringPropertyInner<FName, FProperty>(out NewProperty, Name, Offset, "StrProperty", Visibility);
+    
+    public override bool CreateText(out IFProperty? NewProperty, string Class, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateTextPropertyInner<FName, FProperty>(out NewProperty, Class, Name, Offset, "TextProperty", Visibility);
+    
+    public override bool CreateText(out IFProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility) 
+        => CreateTextPropertyInner<FName, FProperty>(out NewProperty, Name, Offset, "TextProperty", Visibility);
+
+    protected abstract void SetPropertySuperFieldsUObject(IFField Field, string Name, IUStruct ClassReflection,
+        FieldClassGlobal PropertyClass);
+    
+    protected override void SetPropertySuperFields(IFField Field, string Name, IUStruct ClassReflection,
+        FieldClassGlobal PropertyClass) => SetPropertySuperFieldsUObject(Field, Name, ClassReflection, PropertyClass);
+
+    protected abstract void SetPropertyFieldsInner<T>(IFProperty Property, int Offset,
+        PropertyVisibility Visibility, PropertyBuilderFlags PropertyFlags);
+    
+    protected override void SetCopyPropertyFields<T>(IFProperty Property, int Offset, 
+        PropertyVisibility Visibility)
+    {
+        var PropertyFlags = PropertyBuilderFlags.NoCtor | PropertyBuilderFlags.Copy | PropertyBuilderFlags.NoDtor;
+        SetPropertyFieldsInner<T>(Property, Offset, Visibility, PropertyFlags);
+    }
+
+    protected override void SetStringPropertyFields<T>(IFProperty Property, int Offset,
+        PropertyVisibility Visibility)
+        => SetPropertyFieldsInner<T>(Property, Offset, Visibility, PropertyBuilderFlags.NoCtor);
+    
+    protected override void SetTextPropertyFields<T>(IFProperty Property, int Offset,
+        PropertyVisibility Visibility)
+        => SetPropertyFieldsInner<T>(Property, Offset, Visibility, PropertyBuilderFlags.None);
+
+    protected abstract bool CreateStructInner(
+        out IFStructProperty? NewProperty,
+        string Name,
+        int Offset,
+        PropertyVisibility Visibility,
+        IUStruct? ClassReflection,
+        FieldClassGlobal PropertyClass,
+        IUScriptStruct ScriptStruct);
+    
+    public override bool CreateStruct<TField>(out IFStructProperty? NewProperty, string Class, string Name, int Offset,
+        PropertyVisibility Visibility)
+    {
+        NewProperty = null;
+        if (!TryGetClassAndProperty(Class, "StructProperty", out var ClassReflection, out var PropertyClass)
+            || !Classes.GetScriptStructInfoFromType<TField>(out var ScriptStruct))
+            return false;
+        return CreateStructInner(out NewProperty, Name, Offset, Visibility, ClassReflection, PropertyClass!, ScriptStruct!);
+    }
+    
+    public override bool CreateStruct<TField>(out IFStructProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility)
+    {
+        NewProperty = null;
+        if (!GetProperty("StructProperty", out var PropertyClass)
+            || !Classes.GetScriptStructInfoFromType<TField>(out var ScriptStruct))
+            return false;
+        return CreateStructInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass!, ScriptStruct!);
+    }
+    
+    public override bool CreateStruct(out IFStructProperty? NewProperty, string Name, string TypeName, int Offset,
+        PropertyVisibility Visibility)
+    {
+        NewProperty = null;
+        if (!GetProperty("StructProperty", out var PropertyClass)
+            || !Classes.GetScriptStructInfoFromName($"F{TypeName}", out var ScriptStruct))
+            return false;
+        return CreateStructInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass!, ScriptStruct!);
+    }
+
+    protected abstract bool CreateObjectInner(
+        out IFObjectProperty? NewProperty,
+        string Name,
+        int Offset,
+        PropertyVisibility Visibility,
+        IUStruct? ClassReflection,
+        FieldClassGlobal PropertyClass,
+        IUClass FieldClass);
+    
+    public override bool CreateObject<TField>(out IFObjectProperty? NewProperty, string Class, string Name, int Offset,
+        PropertyVisibility Visibility)
+    {
+        NewProperty = null;
+        if (!TryGetClassAndProperty(Class, "ObjectProperty", out var ClassReflection, out var PropertyClass)
+            || !Classes.GetClassInfoFromClass<TField>(out var FieldClass))
+            return false;
+        return CreateObjectInner(out NewProperty, Name, Offset, Visibility, ClassReflection, PropertyClass!, FieldClass!);
+    }
+
+    public override bool CreateObject<TField>(out IFObjectProperty? NewProperty, string Name, int Offset,
+        PropertyVisibility Visibility)
+    {
+        NewProperty = null;
+        if (!GetProperty("ObjectProperty", out var PropertyClass)
+            || !Classes.GetClassInfoFromClass<TField>(out var Class))
+            return false;
+        return CreateObjectInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass!, Class!);
+    }
+    
+    public override bool CreateObject(out IFObjectProperty? NewProperty, string Name, string TypeName, int Offset,
+        PropertyVisibility Visibility)
+    {
+        NewProperty = null;
+        if (!GetProperty("ObjectProperty", out var PropertyClass)
+            || !Classes.GetClassInfoFromName($"U{TypeName}", out var Class))
+            return false;
+        return CreateObjectInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass!, Class!);
+    }
+
+    protected abstract bool CreateArrayInner(
+        out IFArrayProperty? NewProperty,
+        string Name,
+        int Offset,
+        PropertyVisibility Visibility,
+        IUStruct? ClassReflection,
+        FieldClassGlobal PropertyClass,
+        IFProperty Inner);
+    
+    public override bool CreateArray(out IFArrayProperty? NewProperty, string Class, string Name, int Offset, PropertyVisibility Visibility,
+        IFProperty Inner)
+    {
+        NewProperty = null;
+        if (!TryGetClassAndProperty(Class, "ArrayProperty", out var ClassReflection, out var PropertyClass))
+            return false;
+        return CreateArrayInner(out NewProperty, Name, Offset, Visibility, ClassReflection, PropertyClass!, Inner);
+    }
+    
+    public override bool CreateArray(out IFArrayProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility,
+        IFProperty Inner)
+    {
+        NewProperty = null;
+        if (!GetProperty("ArrayProperty", out var PropertyClass))
+            return false;
+        return CreateArrayInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass!, Inner);
+    }
+    
+    protected abstract bool CreateMapInner(
+        out IFMapProperty? NewProperty, 
+        string Name, 
+        int Offset,
+        PropertyVisibility Visibility,
+        IUStruct? ClassReflection,
+        FieldClassGlobal PropertyClass,
+        IFProperty Key,
+        IFProperty Value);
+    
+    public override bool CreateMap(out IFMapProperty? NewProperty, string Class, string Name, int Offset, PropertyVisibility Visibility,
+        IFProperty Key, IFProperty Value)
+    {
+        NewProperty = null;
+        if (!TryGetClassAndProperty(Class, "MapProperty", out var ClassReflection, out var PropertyClass))
+            return false;
+        return CreateMapInner(out NewProperty, Name, Offset, Visibility, ClassReflection, PropertyClass!, Key, Value);
+    }
+    
+    public override bool CreateMap(out IFMapProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility,
+        IFProperty Key, IFProperty Value)
+    {
+        NewProperty = null;
+        if (!GetProperty("MapProperty", out var PropertyClass))
+            return false;
+        return CreateMapInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass!, Key, Value);
+    }
+
+    protected abstract bool CreateEnumInner(
+        out IFEnumProperty? NewProperty,
+        string Name,
+        int Offset,
+        PropertyVisibility Visibility,
+        IUStruct? ClassReflection,
+        FieldClassGlobal PropertyClass,
+        IUEnum Enum);
+    
+    public override bool CreateEnum<TEnum>(out IFEnumProperty? NewProperty, string Class, string Name, int Offset,
+        PropertyVisibility Visibility)
+    {
+        NewProperty = null;
+        if (!TryGetClassAndProperty(Class, "EnumProperty", out var ClassReflection, out var PropertyClass)
+            || !Classes.GetEnumInfoFromType<TEnum>(out var Enum))
+            return false;
+        return CreateEnumInner(out NewProperty, Name, Offset, Visibility, ClassReflection, PropertyClass, Enum);
+    }
+
+    public override bool CreateEnum<TEnum>(out IFEnumProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility)
+    {
+        NewProperty = null;
+        if (!GetProperty("EnumProperty", out var PropertyClass)
+            || !Classes.GetEnumInfoFromType<TEnum>(out var Enum))
+            return false;
+        return CreateEnumInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass, Enum);
+    }
+
+    public override bool CreateEnum(out IFEnumProperty? NewProperty, string Name, string TypeName, int Offset,
+        PropertyVisibility Visibility)
+    {
+        NewProperty = null;
+        if (!GetProperty("EnumProperty", out var PropertyClass)
+            || !Classes.GetEnumInfoFromName(TypeName, out var Enum))
+            return false;
+        return CreateEnumInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass, Enum);
+    }
 }

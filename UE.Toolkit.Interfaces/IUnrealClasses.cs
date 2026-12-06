@@ -717,6 +717,35 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Out">New script struct.</param>
     /// <returns>True if the struct was created successfully</returns>
     public bool CreateScriptStruct(string Name, int Size, List<IFPropertyParams> Fields, out IUScriptStruct? Out);
+    
+    #endregion
+    
+    /*
+    #region Class Extension Methods (add new blueprint methods)
+    
+    #endregion
+    */
+    
+    #region New Class Construction
+
+    /// <summary>
+    /// Create a new UE class definition at runtime which can be used by Blueprints. This can be used to reimplement
+    /// the structure and methods for a C++ UObject in your Unreal project that is not in the game.
+    /// </summary>
+    /// <param name="Name">Name of the new class.</param>
+    /// <param name="Size">Size of the new class.</param>
+    /// <param name="Fields">A list of exposed fields within the class.</param>
+    /// <param name="Out">New class.</param>
+    /// <returns>True if the class was created successfully</returns>
+    public bool CreateClass(
+        string Name, 
+        int Size, 
+        List<IFPropertyParams> Fields,
+        Action<nint> Constructor,
+        IUClass SuperClass,
+        IUClass WithinClass,
+        out IUClass? Out
+    );
 
     #endregion
 }

@@ -22,6 +22,9 @@ public abstract class BaseTypeFactory(IUnrealFactory factory, IUnrealMemory memo
 
     internal abstract bool CreateStructParam(string Name, int Size,
         List<IFPropertyParams> Fields, out IFStructParams? Out);
+
+    // internal abstract bool CreateClassParam(string Name, int Size,
+    //     List<IFPropertyParams> Fields, out IFClassParams? Out);
     
     #region Dependencies
     
