@@ -63,6 +63,6 @@ public class UnrealState : IUnrealState
     {
         Factory = _Factory;
         Classes = _Classes;
-        Project.Scans.AddListener("GEngine", x => GEngine = x);
+        Project.Scans.AddScan("GEngine", x => GEngine = x);
     }
 }

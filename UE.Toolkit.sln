@@ -10,6 +10,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UE.Toolkit.DumperMod", "UE.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UE.Toolkit.Core", "UE.Toolkit.Core\UE.Toolkit.Core.csproj", "{90482665-F6AA-4352-B074-12C75B8A2D4A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RyoTune.Reloaded", "..\RyoTune.Reloaded\Library\RyoTune.Reloaded.csproj", "{84871EAD-428C-4EF5-9DD5-70853A8C11F6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -36,5 +38,9 @@ Global
 		{90482665-F6AA-4352-B074-12C75B8A2D4A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{90482665-F6AA-4352-B074-12C75B8A2D4A}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{90482665-F6AA-4352-B074-12C75B8A2D4A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{84871EAD-428C-4EF5-9DD5-70853A8C11F6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{84871EAD-428C-4EF5-9DD5-70853A8C11F6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{84871EAD-428C-4EF5-9DD5-70853A8C11F6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{84871EAD-428C-4EF5-9DD5-70853A8C11F6}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

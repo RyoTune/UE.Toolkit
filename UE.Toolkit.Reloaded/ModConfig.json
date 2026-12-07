@@ -36,6 +36,15 @@
           },
           "ReleaseMetadataName": "Reloaded.Memory.SigScan.ReloadedII.ReleaseMetadata.json"
         },
+        "RyoTune.Reloaded.Serialization.Yaml": {
+          "Config": {
+            "UserName": "RyoTune",
+            "RepositoryName": "RyoTune.Reloaded.Serialization.Yaml",
+            "UseReleaseTag": false,
+            "AssetFileName": "Mod.zip"
+          },
+          "ReleaseMetadataName": "RyoTune.Reloaded.Serialization.Yaml.ReleaseMetadata.json"
+        },
         "UnrealEssentials": {
           "Config": {
             "UserName": "AnimatedSwine37",
@@ -58,6 +67,7 @@
   "ModDependencies": [
     "reloaded.sharedlib.hooks",
     "Reloaded.Memory.SigScan.ReloadedII",
+    "RyoTune.Reloaded.Serialization.Yaml",
     "UnrealEssentials"
   ],
   "OptionalDependencies": [],

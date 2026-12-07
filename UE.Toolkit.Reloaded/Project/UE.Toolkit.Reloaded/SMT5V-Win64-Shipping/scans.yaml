@@ -1,0 +1,79 @@
+
+GFNamePool:
+  candidates:
+    - pattern: 4C 8D 05 ?? ?? ?? ?? EB ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 4C 8B C0 C6 05 ?? ?? ?? ?? 01 48 8B 44 24 ?? 48 8B D3 48 C1 E8 20 8D 0C ?? 49 03 4C ?? ?? E8 ?? ?? ?? ?? 48 8B C3
+      transform: GetGlobalAddress(result + 3)
+
+FNameHelper_FindOrStoreString:
+  disabled: true
+
+FName_Ctor_Wide:
+  candidates:
+    - pattern: 48 89 5C 24 ?? 57 48 83 EC 30 48 8B D9 48 89 54 24 ?? 33 C9 41 8B F8 4C 8B DA
+
+FText_FromString:
+  candidates:
+    - pattern: 48 89 74 24 ?? 57 48 83 EC 50 83 7A ?? 01 48 8B F9 48 89 6C 24 ?? C7 44 24 ?? 00 00 00 00 7F ?? E8 ?? ?? ?? ?? 48 8B 48 ?? 48 8B 10 48 89 54 24 ?? 48 89 4C 24 ?? 48 85 C9 74 ?? F0 FF 41 ?? 8B 40 ?? BD 01 00 00 00 89 44 24 ?? 48 8D 44 24 ?? EB ?? 48 8D 4C 24 ?? E8 ?? ?? ?? ?? BD 02 00 00 00 48 8B 10 48 89 17 48 8B 48 ?? 48 89 4F ?? 48 85 C9 74 ?? F0 FF 41 ?? 8B 40 ?? BE FF FF FF FF 89 47 ?? 48 89 5C 24 ?? 40 F6 C5 02 74 ?? 48 8B 5C 24 ?? 83 E5 FD 48 85 DB 74 ?? 8B C6 F0 0F C1 43 ?? 83 F8 01 75 ?? 48 8B 03 48 8B CB FF 10 8B C6 F0 0F C1 43 ?? 83 F8 01 75 ?? 48 8B 03 8D 56 ?? 48 8B CB FF 50 ?? 40 F6 C5 01 48 8B 6C 24 ?? 74 ?? 48 8B 4C 24 ?? 48 85 C9 74 ?? 8B C6 F0 0F C1 41 ?? 83 F8 01 75 ?? 48 8B 5C 24 ?? 48 8B CB 48 8B 03 FF 10 F0 0F C1 73 ?? 83 FE 01 75 ?? 48 8B 4C 24 ?? 8B D6 48 8B 01 FF 50 ?? 83 4F ?? 12
+
+FText_ToString:
+  candidates:
+    - pattern: 40 53 48 83 EC 20 48 8B D9 E8 ?? ?? ?? ?? 48 8B 0B 48 8B 01
+
+UObject_PostLoadSubobjects:
+  candidates:
+    - pattern: 40 53 48 83 EC 20 48 8B 41 ?? 48 8B D9 8B 90 ?? ?? ?? ?? C1 EA 17
+
+UObject_BeginDestroy:
+  candidates:
+    - pattern: 40 53 48 83 EC 30 8B 41 ?? 48 8B D9 C1 E8 0F
+
+GUObjectArray:
+  candidates:
+    - pattern: 48 8B 05 ?? ?? ?? ?? 48 8B 0C ?? 48 8D 04 ?? 48 85 C0 74 ?? 44 39 40 ?? 75 ?? F7 40 ?? 00 00 00 30 75 ?? 48 8B 00
+      transform: GetGlobalAddress(result + 3) - 0x10
+
+# Inlined
+UStruct_IsChildOf:
+  disabled: true
+
+UUserDefinedEnum_GetDisplayNameTextByIndex:
+  candidates:
+    - pattern: 48 89 5C 24 ?? 55 56 57 48 83 EC 30 48 8B FA 41 8B E8
+
+# Unused and the signature below fails. Disable this signature so it doesn't appear as an error in bug reports
+UDataTable_HandleDataTableChanged:
+  disabled: true
+
+GetPrivateStaticClassBody_UE4:
+  candidates:
+    - pattern: 48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 41 54 41 55 41 56 41 57 48 83 EC 60 45 33 ED
+
+GetPrivateStaticClassBody_UE5:
+  disabled: true
+
+StaticConstructObject_Internal:
+  candidates:
+    - pattern: 48 89 5C 24 ?? 48 89 74 24 ?? 55 57 41 54 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC B0 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 ?? ?? ?? ?? 48 8B 39
+
+GetStaticStruct:
+  candidates:
+    - pattern: 48 8B 43 ?? 48 8D 54 24 ?? 48 8D 4C 24 ?? 48 89 44 24 ?? E8 ?? ?? ?? ?? 83 7C 24 ?? 00 41 B9 02 00 00 00 C6 44 24 ?? 00 45 8B C1
+      transform: result - 219
+
+GetStaticEnum:
+  candidates:
+    - pattern: 48 8B 43 ?? 48 8D 54 24 ?? 48 8D 4C 24 ?? 48 89 44 24 ?? E8 ?? ?? ?? ?? 83 7C 24 ?? 00 41 B9 02 00 00 00 C6 44 24 ?? 00 49 8B D6
+      transform: result - 219
+
+ConstructUScriptStruct:
+  candidates:
+    - pattern: 40 53 56 57 41 54 41 55 41 56 48 81 EC 08 03 00 00
+
+GEngine:
+  candidates:
+    - pattern: 48 89 05 ?? ?? ?? ?? 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 8D 4D ??
+      transform: GetGlobalAddress(result + 3)
+
+UWorld_SpawnActor:
+  candidates:
+    - pattern: 40 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC F8 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 ??

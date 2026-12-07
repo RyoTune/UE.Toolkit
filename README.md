@@ -16,7 +16,8 @@
 - Get type information from a class or struct.
 - Extend the length of a type and add custom constructor code.
 - Add new properties to a class/struct's type information.
-- Register a new struct into the type information system.
+- Register new classes/structs into the type information system.
+- Add new blueprint exposable methods to a class.
 
 ## Supported Engine Versions
 

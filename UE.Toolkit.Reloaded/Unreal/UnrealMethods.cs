@@ -362,7 +362,7 @@ public class UnrealMethods : IUnrealMethods
         Objects = objects;
         Hooks = hooks;
         
-        Project.Inis.UsingSetting<uint>(Constants.UnrealIniId, "ProcessEvent", "UObject",
+        Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, "ProcessEvent", "UObject",
             value => UObject_ProcessEvent_Offset = value);
     }
 }

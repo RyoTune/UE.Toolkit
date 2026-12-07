@@ -2,7 +2,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Reloaded.Hooks.Definitions;
-using UE.Toolkit.Core.Types;
 using UE.Toolkit.Core.Types.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.Common;
 using UE.Toolkit.Core.Types.Unreal.Factories;
@@ -718,34 +717,21 @@ public unsafe class UnrealClasses : IUnrealClasses
     }
     
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static nint VTableHelperCallerConstructor(nint helper)
-    {
-        return nint.Zero;
-    }
+    private static nint VTableHelperCallerConstructor(nint helper) => nint.Zero;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static void AddReferencedObjects(nint obj, nint refCollector)
-    {
-        // TODO
-    }
+    private static void AddReferencedObjects(nint obj, nint refCollector) {}
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    internal static nint StaticClass()
-    {
-        Log.Information("TODO: StaticClass");
-        return (nint)(*_createClassCurrentStaticClassPtr);
-    }
+    internal static nint StaticClass() => (nint)(*_createClassCurrentStaticClassPtr);
 
     private static nint ClassParams;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     internal static nint Z_Construct_UClass_CurrentClass()
     {
-        Log.Information("TODO: Z_Construct_UClass");
         if (*_createClassCurrentZConstructPtr == null)
-        {
             _ConstructUClass_Static!((nint)_createClassCurrentZConstructPtr, ClassParams);
-        }
         return (nint)(*_createClassCurrentZConstructPtr);
     }
     
@@ -779,49 +765,14 @@ public unsafe class UnrealClasses : IUnrealClasses
         lock (_createClassLock)
         {
             var packageName = Marshal.StringToHGlobalUni(PackageNameToUObjectKey);
-            var className1 = Marshal.StringToHGlobalUni(Name);
-            var className = Marshal.StringToHGlobalUni("U" + Name);
+            var className = Marshal.StringToHGlobalUni(Name);
+            var classNameWithPrefix = Marshal.StringToHGlobalUni("U" + Name);
             _createClassCurrentStaticClassPtr = (UClass**)Marshal.AllocHGlobal(sizeof(nint));
             _createClassCurrentZConstructPtr = (UClass**)Marshal.AllocHGlobal(sizeof(nint));
             *_createClassCurrentZConstructPtr = null;
             _createClassCurrentSuper = SuperClass;
             _createClassCurrentWithin = WithinClass;
             _createClassCurrentConstructor = ObjectConstructor;
-            GetPrivateStaticClassBodyUE4(
-                packageName, 
-                className1, 
-                _createClassCurrentStaticClassPtr,
-                (nint)(delegate* unmanaged[Stdcall]<void>)(&FunctionPointers.Noop_Void),
-                (uint)(SuperClass.PropertiesSize + extraSize),
-                0x10,
-                // (uint)(EClassFlags.Intrinsic | EClassFlags.Transient | EClassFlags.Config),
-                (uint)(EClassFlags.Intrinsic),
-                (ulong)EClassCastFlags.None,
-                0,
-                (nint)(delegate* unmanaged[Stdcall]<FObjectInitializer*, void>)(&InternalConstructor_UE4),
-                (nint)(delegate* unmanaged[Stdcall]<nint, nint>)(&VTableHelperCallerConstructor),
-                (nint)(delegate* unmanaged[Stdcall]<nint, nint, void>)(&AddReferencedObjects),
-                (nint)(delegate* unmanaged[Stdcall]<nint>)(&GetSuperClass),
-                (nint)(delegate* unmanaged[Stdcall]<nint>)(&GetWithinClass),
-                0,
-                nint.Zero
-            );
-            TypeFactory.CreateClassParam(Name, extraSize, out var classParams);
-            ClassParams = classParams.Ptr;
-            _ConstructUClass_Static = _ConstructUClass.Wrapper;
-            Log.Information("hello");
-            _UObjectCompiledInDefer.Wrapper(
-                (nint)(delegate* unmanaged[Stdcall]<nint>)(&Z_Construct_UClass_CurrentClass), 
-                (nint)(delegate* unmanaged[Stdcall]<nint>)(&StaticClass),
-                className,
-                packageName,
-                0,
-                nint.Zero,
-               nint.Zero 
-                );
-            _ProcessNewlyLoadedObjects.Wrapper(new(), 1);
-            Out = Factory.CreateUClass((nint)(*_createClassCurrentStaticClassPtr));
-            /*
             GetPrivateStaticClassBodyUE4(
                 packageName, 
                 className, 
@@ -841,41 +792,21 @@ public unsafe class UnrealClasses : IUnrealClasses
                 0,
                 nint.Zero
             );
-            if (*_createClassCurrentStaticClassPtr != null)
-            {
-                Log.Information($"GetPrivateStaticClassBody: Class {Name} is at 0x{(nint)(*_createClassCurrentStaticClassPtr):x}");
-                Out = Factory.CreateUClass((nint)(*_createClassCurrentStaticClassPtr));
-                if (TypeFactory.CreateClassParam(Name, extraSize, out var classParams))
-                {
-                    _ConstructUClass.Wrapper((nint)_createClassCurrentZConstructPtr, classParams.Ptr);
-                    // var CDO = Factory.CreateUObject(((delegate* unmanaged[Stdcall]<nint, nint>)(*(nint*)(Out.VTable + 0x3a0)))(Out.Ptr));
-                    // Objects.GUObjectArray.AddToRootSet(CDO.InternalIndex);
-                }
-            }
-            else
-            {
-                Log.Error($"Could not create new class {Name}");
-            }
-            Marshal.FreeHGlobal(packageName);
-            Marshal.FreeHGlobal(className);
-            */
+            TypeFactory.CreateClassParam(Name, extraSize, out var classParams);
+            ClassParams = classParams.Ptr;
+            _ConstructUClass_Static = _ConstructUClass.Wrapper;
+            _UObjectCompiledInDefer.Wrapper(
+                (nint)(delegate* unmanaged[Stdcall]<nint>)(&Z_Construct_UClass_CurrentClass), 
+                (nint)(delegate* unmanaged[Stdcall]<nint>)(&StaticClass),
+                classNameWithPrefix,
+                packageName,
+                0,
+                nint.Zero,
+               nint.Zero 
+                );
+            _ProcessNewlyLoadedObjects.Wrapper(new(), 1);
+            Out = Factory.CreateUClass((nint)(*_createClassCurrentStaticClassPtr));
         }
-        // packageName = PackageNameToUObjectKey
-        // name = Name
-        // returnClass: Dynamically allocate this
-        // registerNativeFunc: For blueprint functions
-        // size: Is size
-        // align: Set to 0x10
-        // flags: EClassFlags.Intrinsic | EClassFlags.Config | EClassFlags.Transient
-        // castFlags: EClassCastFlags.None
-        // config: TODO
-        // constructor: pass that in as a param
-        // vtable helper constructor caller
-        // add ref objects
-        // super class
-        // within class
-        // is dynamic: false
-        // dynamic fn: null
         return true;
     }
 
@@ -1006,13 +937,13 @@ public unsafe class UnrealClasses : IUnrealClasses
         PropertyFactory = GameConfig.Instance.PropertyFactory(this);
         TypeFactory = GameConfig.Instance.TypeFactory(this);
         
-        Project.Inis.UsingSetting<uint>(Constants.UnrealIniId, "Link", nameof(UStruct),
+        Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, "Link", nameof(UStruct),
             value => UStructLinkOffset = value);
         
-        Project.Inis.UsingSetting<string>(Constants.UnrealIniId, "GamePackage", nameof(UPackage),
+        Project.Settings.UsingSetting<string>(Constants.UnrealIniId, "GamePackage", nameof(UPackage),
             value => PackageNameToUObjectKey = value);
         
-        Project.Inis.UsingSetting<int>(Constants.UnrealIniId, "GetCustomGuid", nameof(UScriptStruct),
+        Project.Settings.UsingSetting<int>(Constants.UnrealIniId, "GetCustomGuid", nameof(UScriptStruct),
             value => UUserDefinedStruct_GetCustomGuid_Offset = value);
         
         _GetPrivateStaticClassBodyUE4 = new(GetPrivateStaticClassBodyUE4);
@@ -1021,7 +952,6 @@ public unsafe class UnrealClasses : IUnrealClasses
         _GetStaticEnum = new(GetStaticEnumImpl);
         _ConstructUScriptStruct = new(ConstructUScriptStructImpl);
         _ConstructUClass = new();
-        _UObjectCompiledInDefer = new();
         _UObjectCompiledInDefer = new();
         _ProcessNewlyLoadedObjects = new();
 
@@ -1034,7 +964,7 @@ public unsafe class UnrealClasses : IUnrealClasses
         {
             var DataTableObject = Factory.CreateUObject((nint)Object.Self);
             if (!Object.Name.StartsWith("DT_") || DataTableObject.ClassPrivate.NamePrivate.ToString() != "DataTable") return;
-            var DataTable = new UDataTableManaged<Ptr<nint>>((UDataTable<Ptr<nint>>*)Object.Self, Memory);
+            var DataTable = new UDataTableManaged<Core.Types.Ptr<nint>>((UDataTable<Core.Types.Ptr<nint>>*)Object.Self, Memory);
             var RowType = Factory.CreateUScriptStruct((nint)DataTable.Self->RowStruct);
             var RowName = RowType.NamePrivate.ToString();
             var GetCustomGuid = Hooks.CreateWrapper<UUserDefinedStruct_GetCustomGuid>(
