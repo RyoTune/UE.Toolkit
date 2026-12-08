@@ -58,4 +58,6 @@ public interface IUnrealFactory
     
     IFStaticConstructObjectParameters CreateFStaticConstructObjectParameters();
     IFActorSpawnParameters CreateFActorSpawnParameters();
+
+    IFObjectInitializer CreateFObjectInitializer(nint ptr);
 }

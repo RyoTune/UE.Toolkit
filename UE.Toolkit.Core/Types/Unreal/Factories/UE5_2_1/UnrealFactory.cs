@@ -91,6 +91,7 @@ public class UnrealFactory : BaseUnrealFactory
     public override IFField CreateFField(nint ptr) => new FField_UE5_2_1(ptr, this);
     public override IFFieldVariant CreateFFieldVariant(nint ptr) => new UE4_27_2.FFieldVariantUE4_27_2(ptr, this);
     public override IFStructParams CreateFStructParams(nint ptr) => new FStructParams_UE5_2_1(ptr, this);
+    public override IFClassParams CreateFClassParams(nint ptr) => new UE4_27_2.FClassParamsUE4_27_2(ptr, this);
     public override IFPropertyParams CreateFPropertyParams(nint ptr) => new FPropertyParams_UE5_2_1(ptr, this);
     public override IFGenericPropertyParams CreateFGenericPropertyParams(nint ptr) => new FGenericPropertyParams_UE5_2_1(ptr, this);
     public override IFWorldContext CreateFWorldContext(nint ptr) => new FWorldContext_UE5_4_4(ptr, this);
@@ -100,6 +101,7 @@ public class UnrealFactory : BaseUnrealFactory
         => new FStaticConstructObjectParameters_UE5_4_4(this);
     public override IFActorSpawnParameters CreateFActorSpawnParameters()
         => new FActorSpawnParameters_UE5_4_4(this);
+    public override IFObjectInitializer CreateFObjectInitializer(nint ptr) => new UE4_27_2.FObjectInitializerUE4_27_2(ptr, this);
 }
 
 public unsafe class UScriptStruct_UE5_2_1(nint ptr, IUnrealFactory factory, IUnrealMemoryInternal memory)

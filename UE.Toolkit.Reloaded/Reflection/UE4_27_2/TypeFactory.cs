@@ -6,7 +6,6 @@ using UE.Toolkit.Core.Types.Unreal.UE4_27_2;
 using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
 using UE.Toolkit.Interfaces;
 using UE.Toolkit.Reloaded.Reflection.Common;
-using UE.Toolkit.Reloaded.Unreal;
 using ICppStructOps = UE.Toolkit.Core.Types.Unreal.UE5_4_4.ICppStructOps;
 using FStructParams = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FStructParams;
 using FPropertyParamsBase = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FPropertyParamsBase;
@@ -14,34 +13,20 @@ using FGenericPropertyParams = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FGenericPro
 using EObjectFlags = UE.Toolkit.Core.Types.Unreal.UE5_4_4.EObjectFlags;
 using EPropertyGenFlags = UE.Toolkit.Core.Types.Unreal.UE5_4_4.EPropertyGenFlags;
 using EStructFlags = UE.Toolkit.Core.Types.Unreal.UE5_4_4.EStructFlags;
+using FClassParams = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FClassParams;
 
 namespace UE.Toolkit.Reloaded.Reflection.UE4_27_2;
 
 public class TypeFactory(IUnrealFactory factory, IUnrealMemory memory, 
     IUnrealClasses classes, IPropertyFlagsBuilder flags)
-    : BaseTypeFactory(factory, memory, classes, flags)
+    : TypeFactoryDefault(factory, memory, classes, flags)
 {
-
-    private static Func<nint, int, nint>? FMemory_Malloc_Static = null;
-    private static nint Malloc_Static_Size = 0;
-
-    private static nint CurrentCppStructOpsVtable;
-    private static uint CurrentCppStructOpsSize;
-    private const uint CPP_STRUCT_OPS_ALIGNMENT = 0x8;
-    private const nint CPP_STRUCT_OPS_VTABLE_SIZE = 39;
-
-    private unsafe FCppClassTypeInfoStatic* CppClassInfoDefault;
-
     internal override unsafe bool CreateClassParam(string Name, int Size, out IFClassParams? Out)
     {
-        if (CppClassInfoDefault == null)
-        {
-            CppClassInfoDefault = (FCppClassTypeInfoStatic*)Marshal.AllocHGlobal(sizeof(FCppClassTypeInfoStatic));
-            CppClassInfoDefault->bIsAbstract = false;
-        }
+        GetOrCreateCppClassInfoDefault();
         var ClassParamStatic = (FClassParams*)Memory.MallocZeroed(Marshal.SizeOf<FClassParams>());
         var nameUtf8 = Marshal.StringToHGlobalAnsi(Name);
-        ClassParamStatic->ClassNoRegisterFunc = (nint)(delegate* unmanaged[Stdcall]<nint>)(&UnrealClasses.StaticClass); // StaticClass
+        ClassParamStatic->ClassNoRegisterFunc = (nint)(delegate* unmanaged[Stdcall]<nint>)(&BaseUObjectTypeFactory.StaticClass); // StaticClass
         ClassParamStatic->ClassConfigNameUTF8 = nameUtf8;
         ClassParamStatic->CppClassInfo = CppClassInfoDefault;
         ClassParamStatic->DependencySingletonFuncs = nint.Zero;
@@ -134,13 +119,13 @@ public class TypeFactory(IUnrealFactory factory, IUnrealMemory memory,
         Out = Factory.CreateFStructParams((nint)StructParamStatic);
         FMemory_Malloc_Static ??= (size, align) => Memory.MallocZeroed(size, align);
         // sizeof(UScriptStruct::ICppStructOps::VTable)
-        CurrentCppStructOpsVtable = Memory.MallocZeroed(Marshal.SizeOf<nint>() * CPP_STRUCT_OPS_VTABLE_SIZE);
+        CurrentCppStructOpsVtable = Memory.MallocZeroed(Marshal.SizeOf<nint>() * GetCppStructOpsVtableSize());
         CurrentCppStructOpsSize = (uint)Size;
         CreateCppStructOpsVtable();
         return true;
     }
 
-    private unsafe bool CreateGenericParam(string Name, int Offset,
+    protected override unsafe bool CreateGenericParam(string Name, int Offset,
         EPropertyGenFlags GenFlags, out IFGenericPropertyParams? Out)
     {
         var PropParamStatic = (FGenericPropertyParams*)Memory.Malloc(Marshal.SizeOf<FGenericPropertyParams>()); 
@@ -156,33 +141,5 @@ public class TypeFactory(IUnrealFactory factory, IUnrealMemory memory,
         return true;
     }
 
-    public override bool CreateI8Param(string Name, int Offset, out IFGenericPropertyParams? Out)
-        => CreateGenericParam(Name, Offset, EPropertyGenFlags.Int8, out Out);
-    
-    public override bool CreateI16Param(string Name, int Offset, out IFGenericPropertyParams? Out)
-        => CreateGenericParam(Name, Offset, EPropertyGenFlags.Int16, out Out);
-    
-    public override bool CreateI32Param(string Name, int Offset, out IFGenericPropertyParams? Out)
-        => CreateGenericParam(Name, Offset, EPropertyGenFlags.Int, out Out);
-    
-    public override bool CreateI64Param(string Name, int Offset, out IFGenericPropertyParams? Out)
-        => CreateGenericParam(Name, Offset, EPropertyGenFlags.Int64, out Out);
-    
-    public override bool CreateU8Param(string Name, int Offset, out IFGenericPropertyParams? Out)
-        => CreateGenericParam(Name, Offset, EPropertyGenFlags.Int8, out Out);
-    
-    public override bool CreateU16Param(string Name, int Offset, out IFGenericPropertyParams? Out)
-        => CreateGenericParam(Name, Offset, EPropertyGenFlags.UInt16, out Out);
-    
-    public override bool CreateU32Param(string Name, int Offset, out IFGenericPropertyParams? Out)
-        => CreateGenericParam(Name, Offset, EPropertyGenFlags.UInt32, out Out);
-    
-    public override bool CreateU64Param(string Name, int Offset, out IFGenericPropertyParams? Out)
-        => CreateGenericParam(Name, Offset, EPropertyGenFlags.UInt64, out Out);
-    
-    public override bool CreateF32Param(string Name, int Offset, out IFGenericPropertyParams? Out)
-        => CreateGenericParam(Name, Offset, EPropertyGenFlags.Float, out Out);
-    
-    public override bool CreateF64Param(string Name, int Offset, out IFGenericPropertyParams? Out)
-        => CreateGenericParam(Name, Offset, EPropertyGenFlags.Double, out Out);
+    protected override int GetCppStructOpsVtableSize() => 39;
 }

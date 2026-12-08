@@ -92,3 +92,15 @@ UWorld_SpawnActor:
   candidates:
     - pattern: E8 ?? ?? ?? ?? 48 8B D0 48 89 44 24 ?? 48 8B CD E8 ?? ?? ?? ?? 8B 45 ??
       transform: ResolveRelativeAddress(result)
+      
+ConstructUClass:
+  candidates:
+    - pattern: 40 55 56 48 81 EC 98 01 00 00
+UObjectCompiledInDefer: # UObject creation for UE4
+  disabled: true
+RegisterCompiledInInfo: # UObject creation for UE5
+  candidates:
+    - pattern: 48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 41 56 41 57 48 83 EC 70 4D 8B F1
+ProcessNewlyLoadedUObjects:
+  candidates:
+    - pattern: 40 53 57 48 81 EC A8 00 00 00 0F B6 FA

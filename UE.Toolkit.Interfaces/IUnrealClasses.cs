@@ -1043,4 +1043,10 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     );
 
     #endregion
+
+    /// <summary>
+    /// Get the UPackage name for user-defined UObject types (e.g /Script/Xrd777)
+    /// </summary>
+    /// <returns>The UPackage name</returns>
+    public string? GetPackageNameToUObjectKey();
 }

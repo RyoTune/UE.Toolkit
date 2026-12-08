@@ -107,7 +107,7 @@ public abstract class BaseUnrealFactory : IUnrealFactory
     public abstract IFFieldVariant CreateFFieldVariant(nint ptr); 
     
     public abstract IFStructParams CreateFStructParams(nint ptr);
-    public virtual IFClassParams CreateFClassParams(nint ptr) => throw new NotImplementedException();
+    public abstract IFClassParams CreateFClassParams(nint ptr);
     public abstract IFPropertyParams CreateFPropertyParams(nint ptr);
     public abstract IFGenericPropertyParams CreateFGenericPropertyParams(nint ptr);
     
@@ -117,4 +117,6 @@ public abstract class BaseUnrealFactory : IUnrealFactory
     
     public abstract IFStaticConstructObjectParameters CreateFStaticConstructObjectParameters();
     public abstract IFActorSpawnParameters CreateFActorSpawnParameters();
+
+    public abstract IFObjectInitializer CreateFObjectInitializer(nint ptr);
 }

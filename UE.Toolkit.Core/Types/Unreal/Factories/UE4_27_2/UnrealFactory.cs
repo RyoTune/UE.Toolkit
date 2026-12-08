@@ -28,6 +28,7 @@ using FFieldClass = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FFieldClass;
 using FFieldObjectUnion = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FFieldObjectUnion;
 using FGenericPropertyParams = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FGenericPropertyParams;
 using FMapProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FMapProperty;
+using FObjectInitializer = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FObjectInitializer;
 using FObjectProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FObjectProperty;
 using FProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FProperty;
 using FPropertyParamsBase = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FPropertyParamsBase;
@@ -151,6 +152,8 @@ public class UnrealFactory : BaseUnrealFactory
     public override IUEngine CreateUEngine(nint ptr) => new UEngineUE4_27_2(ptr, this, Memory);
     
     public override IUGameInstance CreateUGameInstance(nint ptr) => new UGameInstanceUE4_27_2(ptr, this, Memory);
+
+    public override IFObjectInitializer CreateFObjectInitializer(nint ptr) => new FObjectInitializerUE4_27_2(ptr, this);
 
     public override IFStaticConstructObjectParameters CreateFStaticConstructObjectParameters()
         => new FStaticConstructObjectParametersUE4_27_2(this);
@@ -854,4 +857,13 @@ public unsafe class FDelegatePropertyUE4_27_2(nint ptr, IUnrealFactory factory)
     : FPropertyUE4_27_2(ptr, factory), IFDelegateProperty 
 {
     public IUFunction? Function => ((FDelegateProperty*)Ptr)->func != null ? _factory.CreateUFunction((nint)((FDelegateProperty*)Ptr)->func) : null;
+}
+
+public unsafe class FObjectInitializerUE4_27_2(nint ptr, IUnrealFactory factory)
+    : IFObjectInitializer
+{
+    private readonly FObjectInitializer* _self = (FObjectInitializer*)ptr;
+    protected readonly IUnrealFactory _factory = factory;
+    public nint Ptr => (nint)_self;
+    public IUObject Obj => _factory.CreateUObject((nint)_self->Obj);
 }
