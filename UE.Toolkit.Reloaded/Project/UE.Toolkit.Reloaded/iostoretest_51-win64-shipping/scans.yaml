@@ -104,3 +104,10 @@ RegisterCompiledInInfo: # UObject creation for UE5
 ProcessNewlyLoadedUObjects:
   candidates:
     - pattern: 40 53 57 48 81 EC A8 00 00 00 0F B6 FA
+FFrame_StepExplicitProperty:
+  candidates:
+    - pattern: 48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC 20 41 8B 40 ?? 49 8B D8
+GNatives: # in UObject::CallFunction
+  candidates:
+    - pattern: 4C 8D 25 ?? ?? ?? ?? 0F 1F 84 ?? 00 00 00 00 8B 43 ??
+      transform: GetGlobalAddress(result + 3)

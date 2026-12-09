@@ -8,6 +8,19 @@ public interface IUClass : IUStruct
 
     IUFunction? GetFunction(string Name);
 
+    IUFunction? GetFunction(string Name, bool bIsRecursive)
+    {
+        var currentClass = this;
+        IUFunction? function = null;
+        while (function == null && currentClass != null)
+        {
+            function = currentClass.GetFunction(Name);
+            currentClass = currentClass.GetSuperClass();
+            if (!bIsRecursive) break;
+        }
+        return function;
+    }
+
     IEnumerable<IUFunction> GetFunctions();
 
     IUObject? ClassDefaultObject { get; }

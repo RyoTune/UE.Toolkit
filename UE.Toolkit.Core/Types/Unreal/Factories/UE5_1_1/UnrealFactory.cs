@@ -12,6 +12,7 @@ public class UnrealFactory : UE.Toolkit.Core.Types.Unreal.Factories.UE5_0_3.Unre
 {
     public override IFWorldContext CreateFWorldContext(nint ptr) => new FWorldContext_UE5_4_4(ptr, this);
     public override IUEngine CreateUEngine(nint ptr) => new UEngine_UE5_1_1(ptr, this, Memory);
+    public override IFFrame CreateFFrame(nint ptr) => new UE5_2_1.FFrame_UE5_2_1(ptr, this);
     
     public unsafe class FWorldContextEnumerator(UEngine_UE5_1_1 owner, IUnrealFactory factory) 
         : IEnumerator<IFWorldContext>, IEnumerable<IFWorldContext>

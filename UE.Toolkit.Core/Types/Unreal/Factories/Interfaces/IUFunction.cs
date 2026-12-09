@@ -12,4 +12,6 @@ public interface IUFunction : IUStruct
     int GetTotalParameterSize();
     
     nint FunctionPtr { get; set; }
+
+    bool HasReturnValue() => ReturnValueOffset != 0xffff;
 }

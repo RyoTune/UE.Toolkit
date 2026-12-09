@@ -1,15 +1,12 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using Reloaded.Hooks.Definitions;
-using Reloaded.Hooks.Definitions.Structs;
 using UE.Toolkit.Core.Common;
 using UE.Toolkit.Core.Types.Unreal.Factories;
 using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
 using UE.Toolkit.Interfaces;
 using UE.Toolkit.Reloaded.Common.GameConfigs;
-using Void = Reloaded.Hooks.Definitions.Structs.Void;
 
 // ReSharper disable InconsistentNaming
 
@@ -25,32 +22,40 @@ public unsafe class UnrealObjects : IUnrealObjects
 
     private readonly SHFunction<FText_ToString> _FText_ToString = new();
 
-    private static IHook<PostLoadSubobjectsFunction>? _UObject_PostLoadSubobjects;
-    private static IHook<BeginDestroyFunction>? _UObject_BeginDestroy;
+    private delegate void UObject_PostLoadSubobjects(nint self, nint outerInstanceGraph);
+
+    private readonly SHFunction<UObject_PostLoadSubobjects> _UObject_PostLoadSubobjects;
+    
+    private delegate void UObject_BeginDestroy(nint self);
+
+    private readonly SHFunction<UObject_BeginDestroy> _UObject_BeginDestroy;
+    
     private static Action<nint>? _onObjectLoaded;
     private static Action<nint>? _onObjectDestroy;
+    
+    internal Action<IUClass> _addToClassList;
 
     internal ConcurrentDictionary<nint, Action<IUClass>> OnCDOLoaded = new();
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static void UObject_PostLoadSubobjects(nint self, nint outerInstanceGraph)
+    private void UObject_PostLoadSubobjectsImpl(nint self, nint outerInstanceGraph)
     {
+        var Self = Factory.CreateUObject(self);
         if (Mod.Config.LogObjectsEnabled)
             Log.Information(
-                $"{nameof(UObject_PostLoadSubobjects)} || {ToolkitUtils.GetPrivateName(self)} || {ToolkitUtils.GetPrivateName((nint)((UObjectBase*)self)->ClassPrivate)}");
+                $"{nameof(UObject_PostLoadSubobjectsImpl)} || {Self.NamePrivate} || {Self.ClassPrivate.NamePrivate}");
 
-        _UObject_PostLoadSubobjects!.OriginalFunction.Value.Invoke(self, outerInstanceGraph);
+        _UObject_PostLoadSubobjects.Hook.OriginalFunction(self, outerInstanceGraph);
+        _addToClassList(Self.ClassPrivate);
         _onObjectLoaded?.Invoke(self);
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static void UObject_BeginDestroy(nint self)
+    private void UObject_BeginDestroyImpl(nint self)
     {
         // if (Mod.Config.LogObjectsEnabled)
         //     Log.Information(
         //         $"{nameof(UObject_BeginDestroy)} || {ToolkitUtils.GetPrivateName(self)} || {ToolkitUtils.GetPrivateName((nint)((UObjectBase*)self)->ClassPrivate)}");
 
-        _UObject_BeginDestroy!.OriginalFunction.Value.Invoke(self);
+        _UObject_BeginDestroy.Hook.OriginalFunction(self);
         _onObjectDestroy?.Invoke(self);
     }
 
@@ -60,15 +65,8 @@ public unsafe class UnrealObjects : IUnrealObjects
     {
         Factory = factory;
 
-        Project.Scans.AddScanHook(nameof(UObject_PostLoadSubobjects),
-            (result, hooks) => _UObject_PostLoadSubobjects = hooks
-                .CreateHook<PostLoadSubobjectsFunction>(
-                    (delegate* unmanaged[Stdcall]<nint, nint, void>)&UObject_PostLoadSubobjects, result).Activate());
-
-        Project.Scans.AddScanHook(nameof(UObject_BeginDestroy),
-            (result, hooks) => _UObject_BeginDestroy =
-                hooks.CreateHook<BeginDestroyFunction>((delegate* unmanaged[Stdcall]<nint, void>)&UObject_BeginDestroy,
-                    result).Activate());
+        _UObject_PostLoadSubobjects = new(UObject_PostLoadSubobjectsImpl);
+        _UObject_BeginDestroy = new(UObject_BeginDestroyImpl);
 
         Project.Scans.AddScan(nameof(GUObjectArray),
             result => GUObjectArray = factory.CreateUObjectArray(result));
@@ -191,13 +189,4 @@ public unsafe class UnrealObjects : IUnrealObjects
     public FString* CreateFString(string content) => UnrealStringsStatic.CreateFString(content);
 
 #pragma warning disable CS0649 // Field is never assigned to, and will always have its default value
-    private struct PostLoadSubobjectsFunction
-    {
-        public FuncPtr<nint, nint, Void> Value;
-    }
-
-    private struct BeginDestroyFunction
-    {
-        public FuncPtr<nint, Void> Value;
-    }
 }

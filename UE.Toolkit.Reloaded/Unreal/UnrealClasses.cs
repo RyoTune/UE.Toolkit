@@ -1,9 +1,12 @@
 ﻿using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Reloaded.Hooks.Definitions;
 using UE.Toolkit.Core.Types.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.Common;
+using UE.Toolkit.Core.Types.Unreal.Common.FunctionDecl;
 using UE.Toolkit.Core.Types.Unreal.Factories;
 using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
@@ -107,7 +110,9 @@ public unsafe class UnrealClasses : IUnrealClasses
         if (ClassName == null) return;
         Classes.GetOrAdd(ClassName, Factory.CreateUClass((nint)(*returnClass)));
     }
-
+    
+    internal void AddToClassList(IUClass pClass)
+        => Classes.GetOrAdd(pClass.NamePrivate.ToString(), pClass);
 
     private IHook<ClassExtension.ExtensionConstructor> FollowThunkToGetAppropriateHook
         (nint addr, ClassExtension.ExtensionConstructor ctorHook)
@@ -619,6 +624,33 @@ public unsafe class UnrealClasses : IUnrealClasses
     public bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
         => PropertyFactory.AddI8Parameter(function, Name, ParamType);
     
+    public bool AddI16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
+        => PropertyFactory.AddI16Parameter(function, Name, ParamType);
+    
+    public bool AddI32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
+        => PropertyFactory.AddI32Parameter(function, Name, ParamType);
+    
+    public bool AddI64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
+        => PropertyFactory.AddI64Parameter(function, Name, ParamType);
+    
+    public bool AddU8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
+        => PropertyFactory.AddU8Parameter(function, Name, ParamType);
+    
+    public bool AddU16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
+        => PropertyFactory.AddU16Parameter(function, Name, ParamType);
+    
+    public bool AddU32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
+        => PropertyFactory.AddU32Parameter(function, Name, ParamType);
+    
+    public bool AddU64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
+        => PropertyFactory.AddU64Parameter(function, Name, ParamType);
+    
+    public bool AddF32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
+        => PropertyFactory.AddF32Parameter(function, Name, ParamType);
+    
+    public bool AddF64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
+        => PropertyFactory.AddF64Parameter(function, Name, ParamType);
+    
     #endregion
 
     #region IUnrealClasses Add Property Controls
@@ -716,13 +748,17 @@ public unsafe class UnrealClasses : IUnrealClasses
         return UObjectTypeFactory.CreateClass(Name, extraSize, ObjectConstructor, ClassConstructor, SuperClass, WithinClass, out Out);
     }
 
-    public bool AddBlueprintMethod<TDelegate>(
+    private readonly Dictionary<Type, Func<IUFunction, string, PropertyFuncParam, bool>> TypeToFPropertyParam;
+
+    public bool AddBlueprintMethod(
         string Class,
         string Name,
-        Action<IUFunction> PostConstruct,
-        TDelegate Callback
-    ) where TDelegate: Delegate
+        // Action<IUFunction> PostConstruct,
+        Delegate Delegate
+        // PropertyFunction Flags
+    )
     {
+        // Get Function/target class and create new function object
         UObjectTypeFactory.SetStepExplicitStatic(_FFrame_StepExplicitProperty.Wrapper);
         if (!GetClassInfoFromName("UFunction", out var funcClass))
         {
@@ -732,28 +768,84 @@ public unsafe class UnrealClasses : IUnrealClasses
         if (!GetClassInfoFromName(Class, out var parentClass))
         {
             Log.Error($"{nameof(AddBlueprintMethod)} || Could not find class info for {Class}");
-            return false;           
+            return false;
         }
         var funcObj = Spawning!.SpawnObject(Name, funcClass!, parentClass!);
         if (funcObj == null)
         {
             Log.Error($"{nameof(AddBlueprintMethod)} || Could not create the UFunction instance");
-            return false;           
+            return false;
         }
         var newFunc = Factory.CreateUFunction(funcObj.Ptr);
         PropertyFactory.LinkToFunctionList(newFunc, parentClass);
-        PostConstruct(newFunc); // Add function parameters
-        // newFunc.FunctionFlags = EFunctionFlags.FUNC_Final | EFunctionFlags.FUNC_Native | EFunctionFlags.FUNC_Static | EFunctionFlags.FUNC_Public | EFunctionFlags.FUNC_BlueprintPure | EFunctionFlags.FUNC_BlueprintCallable;
-        newFunc.FunctionFlags = EFunctionFlags.FUNC_Final | EFunctionFlags.FUNC_Native | EFunctionFlags.FUNC_Public | EFunctionFlags.FUNC_BlueprintPure | EFunctionFlags.FUNC_BlueprintCallable;
+        // PostConstruct(newFunc); // Add function parameters
+        
+        foreach (var param in Delegate.Method.GetParameters())
+        {
+            if (TypeToFPropertyParam.TryGetValue(param.ParameterType, out var callback))
+            {
+                callback(newFunc, param.Name, PropertyFuncParam.None);
+                continue;
+            }
+            Log.Error($"{nameof(AddBlueprintMethod)} || Could not determine the FProperty type for \"{param.ParameterType.FullName}\"");
+            return false;
+        }
+        
+        // Add parameters
+        var funcParams = Delegate.GetType().GetMethod("Invoke").GetParameters();
+        foreach (var param in funcParams)
+        {
+            Log.Information($"{param.Name} = {param.ParameterType.FullName}");
+        }
+
+        var attrib = Delegate.Method.GetCustomAttribute(typeof(UFunctionAttribute));
+        
+        
+        // Setup properties
+        newFunc.FunctionFlags = EFunctionFlags.FUNC_Final | EFunctionFlags.FUNC_Native | EFunctionFlags.FUNC_Public | EFunctionFlags.FUNC_BlueprintCallable;
+        if (attrib != null)
+        {
+            var Flags = ((UFunctionAttribute)attrib).PropertyFunction;
+            if (Flags.HasFlag(PropertyFunction.Pure)) newFunc.FunctionFlags |= EFunctionFlags.FUNC_BlueprintPure;
+            if (Flags.HasFlag(PropertyFunction.Static)) newFunc.FunctionFlags |= EFunctionFlags.FUNC_Static;
+            if (Flags.HasFlag(PropertyFunction.Virtual)) newFunc.FunctionFlags &= ~EFunctionFlags.FUNC_Final;
+            if (Flags.HasFlag(PropertyFunction.Const)) newFunc.FunctionFlags |= EFunctionFlags.FUNC_Const;
+        }
+        if (newFunc.ChildProperties.Any(x =>
+                Factory.CreateFProperty(x.Ptr).PropertyFlags.HasFlag(EPropertyFlags.CPF_OutParm)))
+            newFunc.FunctionFlags |= EFunctionFlags.FUNC_HasOutParms;
+        if (newFunc.ChildProperties.Any(x =>
+                Factory.CreateFProperty(x.Ptr).ClassPrivate.Name == "StructProperty"))
+            newFunc.FunctionFlags |= EFunctionFlags.FUNC_HasDefaults;
         newFunc.PropertiesSize = newFunc.GetTotalParameterSize();
-        newFunc.MinAlignment = 1;
+        newFunc.MinAlignment = 1; // this is always 1
         newFunc.ParamCount = newFunc.ChildProperties.Count();
-        newFunc.ParamSize = newFunc.ChildProperties.Select(x => Factory.CreateFProperty(x.Ptr).ElementSize).Sum();
-        newFunc.ReturnValueOffset = 0xffff;
+        var bHasReturnValue = false;
+        foreach (var (index, field) in newFunc.ChildProperties.Select((x, i) => (i, x)))
+        {
+            var prop = Factory.CreateFProperty(field.Ptr);
+            if (!prop.PropertyFlags.HasFlag(EPropertyFlags.CPF_ReturnParm)) continue;
+            if (bHasReturnValue)
+            {
+                Log.Error($"{nameof(AddBlueprintMethod)} || Cannot have more than one return parameter in your function");
+                return false;
+            }
+
+            if (index != newFunc.ParamCount - 1)
+            {
+                Log.Error($"{nameof(AddBlueprintMethod)} || Return value must be the last parameter");
+                return false;                   
+            }
+            bHasReturnValue = true;
+        }
+        var lastProp = newFunc.ChildProperties.Any() ? Factory.CreateFProperty(newFunc.ChildProperties.Last().Ptr) : null;
+        newFunc.ParamSize = newFunc.GetTotalParameterSize();
+        newFunc.ReturnValueOffset = bHasReturnValue ? lastProp.Offset_Internal : 0xffff;
         newFunc.FunctionPtr = (nint)(delegate* unmanaged[Stdcall]<nint, nint, nint, void>)(&BaseUObjectTypeFactory.execCSharpFunction);
+        // Bind C# delegate to function
         var className = parentClass.NamePrivate.ToString();
         ToolkitBPFunctions.TryAdd(className, []);
-        ToolkitBPFunctions[className][Name] = Callback;
+        ToolkitBPFunctions[className][Name] = Delegate;
         return true;
     }
     
@@ -933,6 +1025,20 @@ public unsafe class UnrealClasses : IUnrealClasses
                 DataTableRowToVTable.TryAdd(RowName, *DataTable.Values.First().Value->Value);
             foreach (var Element in DataTable.Values)
                 *Element.Value->Value = DataTableRowToVTable[RowName];
+        };
+
+        TypeToFPropertyParam = new()
+        {
+            { typeof(sbyte), AddI8Parameter },
+            { typeof(short), AddI16Parameter },
+            { typeof(int), AddI32Parameter },
+            { typeof(long), AddI64Parameter },
+            { typeof(byte), AddU8Parameter },
+            { typeof(ushort), AddU16Parameter },
+            { typeof(uint), AddU32Parameter },
+            { typeof(ulong), AddU64Parameter },
+            { typeof(float), AddF32Parameter },
+            { typeof(double), AddF64Parameter },
         };
     }
 }

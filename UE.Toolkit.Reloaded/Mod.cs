@@ -86,6 +86,7 @@ public class Mod : ModBase, IExports
         _strings = new();
         _address = new();
         _classes = new(_factory, _memory, _objects, _hooks, _address);
+        _objects._addToClassList = _classes.AddToClassList;
         _methods = new(_factory, _memory, _classes, _objects, _hooks);
         _factory.ProcessEvent = _methods.CallProcessEvent;
         _factory.CreateReturnParam = _methods.CreateReturnParam;

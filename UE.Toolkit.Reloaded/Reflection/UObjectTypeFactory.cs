@@ -41,6 +41,8 @@ public abstract unsafe class BaseUObjectTypeFactory
     
     internal UnrealClasses.GetPrivateStaticClassBody_UE4? _getPrivateStaticClassBody_UE4;
     internal UnrealClasses.GetPrivateStaticClassBody_UE5? _getPrivateStaticClassBody_UE5;
+    
+    internal static Dictionary<Type, Func<nint, object>>? CopyToCSharpParam;
 
     protected void SetConstructUClass_Static()
     {
@@ -93,23 +95,6 @@ public abstract unsafe class BaseUObjectTypeFactory
             Log.Error($"{nameof(execCSharpFunction)} || FFrame->CurrentNativeFunction must be non-null for Toolkit blueprint methods!");
             return;
         }
-        var scratch = Marshal.AllocHGlobal(1);
-        foreach (var (index, field) in ufunction.ChildProperties.Select((x, i) => (i, x)))
-        {
-            var prop = _factory_Static!.CreateFProperty(field.Ptr); // TODO: alloc by prop size
-            // prop.ElementSize
-            if (Frame.Code == nint.Zero)
-            {
-                var currField = Frame.PropertyChainForCompiledIn;
-                Frame.PropertyChainForCompiledIn = currField!.Next;
-                FFrame_StepExplicit_Static!(pFrame, scratch, currField.Ptr);
-            }
-            else
-            {
-                FFrame_Step(pFrame, pObject, scratch);
-            }
-        }
-
         var funcName = ufunction.NamePrivate.ToString();
         var callback = _classes_Static!.GetToolkitBlueprintFunction(Object.ClassPrivate, funcName);
         if (callback == null)
@@ -121,11 +106,34 @@ public abstract unsafe class BaseUObjectTypeFactory
         var invoke = delegateType.GetMethod("Invoke");
         if (invoke == null)
         {
-            Log.Error($"{nameof(execCSharpFunction)} || Could not get \"Invoke\" method from delegate {funcName}");
-            return;           
+            Log.Error($"{nameof(execCSharpFunction)} || Could not get \"Invoke\" method from delegate \"{funcName}\"");
+            return;
         }
-        // var paramCount = invoke.GetParameters().Length;
-        callback.DynamicInvoke([*(byte*)scratch != 0]);
+        var scratch = Marshal.AllocHGlobal(ufunction.ParamSize);
+        var invokeParams = new object[ufunction.HasReturnValue() ? ufunction.ParamCount - 1 : ufunction.ParamCount];
+        var funcParams = invoke.GetParameters();
+        foreach (var (index, field) in ufunction.ChildProperties.Select((x, i) => (i, x)))
+        {
+            var prop = _factory_Static!.CreateFProperty(field.Ptr); // TODO: alloc by prop size
+            var ptr = scratch + prop.Offset_Internal;
+            if (Frame.Code == nint.Zero)
+            {
+                var currField = Frame.PropertyChainForCompiledIn;
+                Frame.PropertyChainForCompiledIn = currField!.Next;
+                FFrame_StepExplicit_Static!(pFrame, ptr, currField.Ptr);
+            }
+            else
+            {
+                FFrame_Step(pFrame, pObject, ptr);
+            }
+            if (!CopyToCSharpParam!.TryGetValue(funcParams[index].ParameterType, out var cb))
+            {
+                Log.Error($"{nameof(execCSharpFunction)} || No copy to parameter method for \"{funcParams[index].ParameterType.FullName}\" is available");
+                return;   
+            }
+            invokeParams[index] = cb(ptr);
+        }
+        callback.DynamicInvoke(invokeParams);
         Marshal.FreeHGlobal(scratch);
     }
     
@@ -159,6 +167,20 @@ public abstract unsafe class BaseUObjectTypeFactory
         _ProcessNewlyLoadedUObjects = new();
         
         Project.Scans.AddScan("GNatives", x => GNatives = x);
+        
+        CopyToCSharpParam = new()
+        {
+            { typeof(sbyte), x => *(sbyte*)x },
+            { typeof(short), x => *(short*)x },
+            { typeof(int), x => *(int*)x },
+            { typeof(long), x => *(long*)x },
+            { typeof(byte), x => *(byte*)x },
+            { typeof(ushort), x => *(ushort*)x },
+            { typeof(uint), x => *(uint*)x },
+            { typeof(ulong), x => *(ulong*)x },
+            { typeof(float), x => *(float*)x },
+            { typeof(double), x => *(double*)x },
+        };
     }
 
     public bool CreateClass(
