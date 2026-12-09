@@ -17,6 +17,7 @@ public class UnrealFactory : UE.Toolkit.Core.Types.Unreal.Factories.UE5_2_1.Unre
     public override IUClass CreateUClass(nint ptr) => new UClass_UE5_0_3(ptr, this, Memory);
     public override IICppStructOps CreateICppStructOps(nint ptr) => new ICppStructOpsUE4_27_2(ptr, Memory);
     public override IUEngine CreateUEngine(nint ptr) => new UEngine_UE5_0_3(ptr, this, Memory);
+    public override IFFrame CreateFFrame(IntPtr ptr) => new FFrameUE4_27_2(ptr, this);
 }
 
 public unsafe class UClass_UE5_0_3(nint ptr, IUnrealFactory factory, IUnrealMemoryInternal memory)
@@ -51,6 +52,8 @@ public unsafe class UClass_UE5_0_3(nint ptr, IUnrealFactory factory, IUnrealMemo
     public nint Constructor => _self->class_ctor;
     public EClassFlags ClassFlags => _self->class_flags;
     public EClassCastFlags ClassCastFlags => _self->class_cast_flags;
+    
+    public nint FuncMap => (nint)(&_self->func_map);
 }
 
 public unsafe class FWorldContext_UE5_0_3(nint ptr, IUnrealFactory factory) : IFWorldContext

@@ -1,4 +1,5 @@
 ﻿using System.Runtime.InteropServices;
+using UE.Toolkit.Core.Types;
 using UE.Toolkit.Core.Types.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.Factories;
 using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
@@ -54,6 +55,13 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
             InsertPropertyLink(TargetProp, Property);
             if (NextProp != null) InsertPropertyLink(Property, NextProp);
         }       
+    }
+    
+    internal override unsafe void LinkToFunctionList(IUFunction Function, IUClass Reflect)
+    {
+        var funcMapDict = new TMapDictionary<FName, Ptr<UFunction>>((TMap<FName, Ptr<UFunction>>*)Reflect.FuncMap, Memory);
+        var pNewFunction = new Ptr<UFunction>((UFunction*)Function.Ptr);
+        funcMapDict.AddValue(Function.NamePrivate, pNewFunction);
     }
     
     protected override unsafe void SetPropertySuperFieldsNoOwner(IFField Field, string Name, FieldClassGlobal PropertyClass)

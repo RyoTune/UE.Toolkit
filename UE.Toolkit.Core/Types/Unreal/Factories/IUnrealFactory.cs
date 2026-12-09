@@ -60,4 +60,5 @@ public interface IUnrealFactory
     IFActorSpawnParameters CreateFActorSpawnParameters();
 
     IFObjectInitializer CreateFObjectInitializer(nint ptr);
+    IFFrame CreateFFrame(nint ptr);
 }

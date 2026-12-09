@@ -24,6 +24,7 @@ using FPropertyParamsBase = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FPropertyParam
 using FStructParams = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FStructParams;
 
 using FField = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FField;
+using FFrame = UE.Toolkit.Core.Types.Unreal.UE5_2_1.FFrame;
 using UEngine = UE.Toolkit.Core.Types.Unreal.UE5_2_1.UEngine;
 
 namespace UE.Toolkit.Core.Types.Unreal.Factories.UE5_2_1;
@@ -102,6 +103,7 @@ public class UnrealFactory : BaseUnrealFactory
     public override IFActorSpawnParameters CreateFActorSpawnParameters()
         => new FActorSpawnParameters_UE5_4_4(this);
     public override IFObjectInitializer CreateFObjectInitializer(nint ptr) => new UE4_27_2.FObjectInitializerUE4_27_2(ptr, this);
+    public override IFFrame CreateFFrame(nint ptr) => new FFrame_UE5_2_1(ptr, this);
 }
 
 public unsafe class UScriptStruct_UE5_2_1(nint ptr, IUnrealFactory factory, IUnrealMemoryInternal memory)
@@ -124,8 +126,17 @@ public unsafe class UStruct_UE5_2_1(nint ptr, IUnrealFactory factory, IUnrealMem
         => new IUFieldEnumerable(_self->Children != null ? _factory.CreateUField((nint)_self->Children) : null);
     public IEnumerable<IFField> ChildProperties =>
         new IFFieldEnumerable(_self->ChildProperties != null ? _factory.CreateFField((nint)_self->ChildProperties) : null);
-    public int PropertiesSize => _self->PropertiesSize;
-    public int MinAlignment => _self->MinAlignment;
+    public int PropertiesSize
+    {
+        get => _self->PropertiesSize;
+        set => _self->PropertiesSize = value;
+    }
+
+    public int MinAlignment
+    {
+        get => _self->MinAlignment;
+        set => _self->MinAlignment = value;
+    }
     public TArray<byte> Script { get; } = new();
 
     public IEnumerable<IFProperty> PropertyLink
@@ -176,6 +187,8 @@ public unsafe class UClass_UE5_2_1(nint ptr, IUnrealFactory factory, IUnrealMemo
     public nint Constructor => _self->ClassConstructor;
     public EClassFlags ClassFlags => _self->ClassFlags;
     public EClassCastFlags ClassCastFlags => _self->ClassCastFlags;
+    
+    public nint FuncMap => (nint)(&_self->FuncMap);
 }
 
 public unsafe class FStructParams_UE5_2_1(nint ptr, IUnrealFactory factory) : IFStructParams
@@ -287,4 +300,34 @@ public unsafe class UEngine_UE5_2_1(nint ptr, IUnrealFactory factory, IUnrealMem
     internal TArray<Ptr<FWorldContext>>* GetWorldListInner() => &_self->WorldList;
     
     public IEnumerable<IFWorldContext> GetWorldList() => new FWorldContextEnumerator(this, factory);
+}
+
+public unsafe class FFrame_UE5_2_1(nint ptr, IUnrealFactory factory)
+    : IFFrame
+{
+    private readonly FFrame* _self = (FFrame*)ptr;
+    protected readonly IUnrealFactory _factory = factory;
+    public nint Ptr => (nint)_self;
+
+    public IUFunction? Node => _self->Node != null ? _factory.CreateUFunction((nint)_self->Node) : null;
+    public IUObject? Object => _self->Object != null ? _factory.CreateUObject((nint)_self->Object) : null;
+    
+    public nint Code
+    {
+        get => _self->Code;
+        set => _self->Code = value;
+    }
+
+    public IFProperty? MostRecentProperty => _self->MostRecentProperty != null ? _factory.CreateFProperty((nint)_self->MostRecentProperty) : null;
+    public IntPtr MostRecentPropertyAddress => _self->MostRecentPropertyAddress;
+    public IFFrame? PreviousFrame => _self->PreviousFrame != null ? _factory.CreateFFrame((nint)_self->PreviousFrame) : null;
+    public IntPtr OutParms => _self->OutParms;
+
+    public IFField? PropertyChainForCompiledIn
+    {
+        get => _self->PropertyChainForCompiledIn != null ? _factory.CreateFField((nint)_self->PropertyChainForCompiledIn) : null;
+        set => _self->PropertyChainForCompiledIn = value != null ? (FField*)value?.Ptr : null;
+    }
+    
+    public IUFunction? CurrentNativeFunction => _self->CurrentNativeFunction != null ? _factory.CreateUFunction((nint)_self->CurrentNativeFunction) : null;
 }

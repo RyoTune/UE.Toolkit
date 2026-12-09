@@ -82,6 +82,7 @@ public class UnrealFactory : BaseUnrealFactory
     public override IFActorSpawnParameters CreateFActorSpawnParameters()
         => new FActorSpawnParameters_UE5_4_4(this);
     public override IFObjectInitializer CreateFObjectInitializer(nint ptr) => new UE4_27_2.FObjectInitializerUE4_27_2(ptr, this);
+    public override IFFrame CreateFFrame(nint ptr) => new FFrame_UE5_4_4(ptr, this);
 }
 
 public unsafe class ICppStructOps_UE5_7_4(nint ptr) : IICppStructOps
@@ -232,6 +233,7 @@ public unsafe class UClass_UE5_7_4(nint ptr, IUnrealFactory factory, IUnrealMemo
     public nint Constructor => _self->ClassConstructor;
     public EClassFlags ClassFlags => _self->ClassFlags;
     public EClassCastFlags ClassCastFlags => _self->ClassCastFlags;
+    public nint FuncMap => (nint)(&_self->FuncMap);
 }
 
 public unsafe class FWorldContextEnumerator(UEngine_UE5_7_4 owner, IUnrealFactory factory) 

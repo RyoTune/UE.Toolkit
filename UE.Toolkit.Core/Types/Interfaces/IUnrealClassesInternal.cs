@@ -12,6 +12,8 @@ public class FieldClassGlobal(nint vtable, IFFieldClass param)
 public interface IUnrealClassesInternal
 {
     public bool GetFieldClassGlobal(FName Name, out FieldClassGlobal FieldClass);
+    
+    public Delegate? GetToolkitBlueprintFunction(IUClass Class, string Name);
 }
 
 [Flags]

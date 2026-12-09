@@ -1,5 +1,6 @@
 ﻿using UE.Toolkit.Core.Types.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
+
 // ReSharper disable InconsistentNaming
 
 namespace UE.Toolkit.Interfaces;
@@ -875,6 +876,11 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     
     #endregion
 
+    #region Add Function Parameter Methods
+
+    public bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
+    
+    #endregion 
     /// <summary>
     /// Prevents FObjectInitializer::InitProperties from overwriting the uninitialized value at a field. Used in cases where the
     /// value of a field is initialized before FObjectInitializer::InitProperties is called such as in the class's
@@ -995,6 +1001,7 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Fields">A list of exposed fields within this struct.</param>
     /// <param name="Out">New script struct.</param>
     /// <returns>True if the struct was created successfully</returns>
+    [Obsolete("Use CreateScriptStruct using the PostConstruct callback instead")]
     public bool CreateScriptStruct(string Name, int Size, List<IFPropertyParams> Fields, out IUScriptStruct? Out);
 
 
@@ -1009,12 +1016,6 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <returns>True if the struct was created successfully</returns>
     public bool CreateScriptStruct(string Name, int Size, Action<IUScriptStruct> PostConstruct, out IUScriptStruct? Out);
     #endregion
-    
-    /*
-    #region Class Extension Methods (add new blueprint methods)
-    
-    #endregion
-    */
     
     #region New Class Construction
 
@@ -1041,6 +1042,21 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
         IUClass WithinClass,
         out IUClass? Out
     );
+
+    public bool AddBlueprintMethod<TObject, TDelegate>(
+        string Name,
+        Action<IUFunction> PostConstruct,
+        TDelegate Callback
+    ) 
+    where TDelegate : Delegate
+        => AddBlueprintMethod(typeof(TObject).Name, Name, PostConstruct, Callback);
+    
+    public bool AddBlueprintMethod<TDelegate>(
+        string Class,
+        string Name,
+        Action<IUFunction> PostConstruct,
+        TDelegate Callback
+    ) where TDelegate : Delegate;
 
     #endregion
 

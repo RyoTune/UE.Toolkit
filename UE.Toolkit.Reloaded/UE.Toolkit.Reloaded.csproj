@@ -56,7 +56,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\..\RyoTune.Reloaded\Library\RyoTune.Reloaded.csproj" />
+      <ProjectReference Include="..\submodules\RyoTune.Reloaded\Library\RyoTune.Reloaded.csproj" />
       <ProjectReference Include="..\UE.Toolkit.Interfaces\UE.Toolkit.Interfaces.csproj" />
     </ItemGroup>
 

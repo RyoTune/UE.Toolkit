@@ -14,6 +14,7 @@ public interface IUnrealMethods
     /// </summary>
     /// <param name="Value">Target value.</param>
     /// <returns>An invocation parameter containing the value.</returns>
+    [Obsolete("Use Int8Param in UE.Toolkit.Core instead!")]
     public IInvocationParameter CreateI8Param(sbyte Value);
     
     /// <summary>
@@ -22,6 +23,7 @@ public interface IUnrealMethods
     /// </summary>
     /// <param name="Value">Target value.</param>
     /// <returns>An invocation parameter containing the value.</returns>
+    [Obsolete("Use Int16Param in UE.Toolkit.Core instead!")]
     public IInvocationParameter CreateI16Param(short Value);
     
     /// <summary>
@@ -30,6 +32,7 @@ public interface IUnrealMethods
     /// </summary>
     /// <param name="Value">Target value.</param>
     /// <returns>An invocation parameter containing the value.</returns>
+    [Obsolete("Use IntParam in UE.Toolkit.Core instead!")]
     public IInvocationParameter CreateI32Param(int Value);
     
     /// <summary>
@@ -38,6 +41,7 @@ public interface IUnrealMethods
     /// </summary>
     /// <param name="Value">Target value.</param>
     /// <returns>An invocation parameter containing the value.</returns>
+    [Obsolete("Use Int64Param in UE.Toolkit.Core instead!")]
     public IInvocationParameter CreateI64Param(long Value);
    
     /// <summary>
@@ -46,6 +50,7 @@ public interface IUnrealMethods
     /// </summary>
     /// <param name="Value">Target value.</param>
     /// <returns>An invocation parameter containing the value.</returns>
+    [Obsolete("Use Int8Param in UE.Toolkit.Core instead!")]
     public IInvocationParameter CreateU8Param(byte Value);
     
     /// <summary>
@@ -54,6 +59,7 @@ public interface IUnrealMethods
     /// </summary>
     /// <param name="Value">Target value.</param>
     /// <returns>An invocation parameter containing the value.</returns>
+    [Obsolete("Use UInt16Param in UE.Toolkit.Core instead!")]
     public IInvocationParameter CreateU16Param(ushort Value);
     
     /// <summary>
@@ -62,6 +68,7 @@ public interface IUnrealMethods
     /// </summary>
     /// <param name="Value">Target value.</param>
     /// <returns>An invocation parameter containing the value.</returns>
+    [Obsolete("Use UInt32Param in UE.Toolkit.Core instead!")]
     public IInvocationParameter CreateU32Param(uint Value);
     
     /// <summary>
@@ -70,6 +77,7 @@ public interface IUnrealMethods
     /// </summary>
     /// <param name="Value">Target value.</param>
     /// <returns>An invocation parameter containing the value.</returns>
+    [Obsolete("Use UInt64Param in UE.Toolkit.Core instead!")]
     public IInvocationParameter CreateU64Param(ulong Value);
     
     /// <summary>
@@ -78,6 +86,7 @@ public interface IUnrealMethods
     /// </summary>
     /// <param name="Value">Target value.</param>
     /// <returns>An invocation parameter containing the value.</returns>
+    [Obsolete("Use FloatParam in UE.Toolkit.Core instead!")]
     public IInvocationParameter CreateF32Param(float Value);
     
     /// <summary>
@@ -86,6 +95,7 @@ public interface IUnrealMethods
     /// </summary>
     /// <param name="Value">Target value.</param>
     /// <returns>An invocation parameter containing the value.</returns>
+    [Obsolete("Use DoubleParam in UE.Toolkit.Core instead!")]
     public IInvocationParameter CreateF64Param(double Value);
     
     /// <summary>
@@ -94,6 +104,7 @@ public interface IUnrealMethods
     /// </summary>
     /// <param name="Value">Target value.</param>
     /// <returns>An invocation parameter containing the value.</returns>
+    [Obsolete("Use NameParam in UE.Toolkit.Core instead!")]
     public IInvocationParameter CreateNameParam(string Value);
     
     /// <summary>
@@ -102,6 +113,7 @@ public interface IUnrealMethods
     /// </summary>
     /// <param name="Value">Target value.</param>
     /// <returns>An invocation parameter containing the value.</returns>
+    [Obsolete("Use StringParam in UE.Toolkit.Core instead!")]
     public IInvocationParameter CreateStringParam(string Value);
     
     /// <summary>
@@ -110,6 +122,7 @@ public interface IUnrealMethods
     /// </summary>
     /// <param name="Value">Target value.</param>
     /// <returns>An invocation parameter containing the value.</returns>
+    [Obsolete("Use BoolParam in UE.Toolkit.Core instead!")]
     public IInvocationParameter CreateBoolParam(bool Value);
     
     /// <summary>
@@ -120,6 +133,7 @@ public interface IUnrealMethods
     /// <param name="Name">Name of the function to invoke.</param>
     /// <param name="Parameters">The list of parameters used by the function.</param>
     /// <typeparam name="TObject">Object type.</typeparam>
+    [Obsolete("Use IUObject.ProcessEvent instead!")]
     public void ProcessEvent<TObject>(ToolkitUObject<TObject> Object, string Name,
         ref List<IInvocationParameter> Parameters) where TObject : unmanaged;
     
@@ -132,6 +146,7 @@ public interface IUnrealMethods
     /// <param name="Parameters">The list of parameters used by the function.</param>
     /// <typeparam name="TObject">Object type.</typeparam>
     /// <typeparam name="TReturnType">Return type.</typeparam>
+    [Obsolete("Use IUObject.ProcessEvent instead!")]
     public TReturnType ProcessEvent<TObject, TReturnType>(ToolkitUObject<TObject> Object, string Name,
         ref List<IInvocationParameter> Parameters) 
         where TObject : unmanaged

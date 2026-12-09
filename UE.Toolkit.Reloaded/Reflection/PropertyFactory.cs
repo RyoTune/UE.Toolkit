@@ -62,6 +62,16 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
                && Classes.GetFieldClassGlobal(SerialName, out FieldClass);
     }
     
+    protected bool TryGetClass(string ClassName, out IUStruct? Reflection)
+    {
+        Reflection = null;
+        var IsClass = Classes.GetClassInfoFromName(ClassName, out var ClassReflection);
+        var IsStruct = Classes.GetScriptStructInfoFromName(ClassName, out var StructReflection);
+        if (!IsClass && !IsStruct) return false;
+        Reflection = IsClass ? ClassReflection : StructReflection;
+        return true;
+    }
+    
     protected bool TryGetClassAndProperty(string ClassName, string PropertyName, out IUStruct? Reflection,
         out FieldClassGlobal? PropertyClass)
     {
@@ -78,37 +88,49 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
     #region INTERNAL INTERFACE
     
     protected abstract void LinkToPropertyList(IFProperty Property, IUStruct? Reflect);
+
+    internal abstract void LinkToFunctionList(IUFunction Function, IUClass Reflect);
     
     #region Properties Owned by a Class
 
     protected abstract void SetPropertySuperFields(IFField Field, string Name, IUStruct ClassReflection,
         FieldClassGlobal PropertyClass);
     
-    protected abstract void SetCopyPropertyFields<T>(IFProperty Property, int Offset, PropertyVisibility Visibility)
+    protected abstract void SetCopyPropertyFields<T>(IFProperty Property, int Offset, PropertyVisibility Visibility, PropertyFuncParam FuncParam)
         where T : unmanaged;
     
-    protected abstract void SetStringPropertyFields<T>(IFProperty Property, int Offset, PropertyVisibility Visibility)
+    protected abstract void SetStringPropertyFields<T>(IFProperty Property, int Offset, PropertyVisibility Visibility, PropertyFuncParam FuncParam)
         where T : unmanaged;
     
-    protected abstract void SetTextPropertyFields<T>(IFProperty Property, int Offset, PropertyVisibility Visibility)
+    protected abstract void SetTextPropertyFields<T>(IFProperty Property, int Offset, PropertyVisibility Visibility, PropertyFuncParam FuncParam)
         where T : unmanaged;
 
     private bool CreatePropertyInner<TProperty>(out IFProperty? NewProperty,
         string Class, string Name, int Offset, string PropertyName, PropertyVisibility Visibility,
-        Action<IFProperty, int, PropertyVisibility> Callback)
+        Action<IFProperty, int, PropertyVisibility, PropertyFuncParam> Callback)
         where TProperty : unmanaged
     {
         NewProperty = null;
-        if (!TryGetClassAndProperty(Class, PropertyName, out var ClassReflection, out var PropertyClass))
-            return false;
+        if (!TryGetClass(Class, out var ClassReflection)) return false;
+        return CreatePropertyInner<TProperty>(out NewProperty, ClassReflection!, Name, Offset,
+            PropertyName, Visibility, PropertyFuncParam.None, Callback);
+    }
+
+    private bool CreatePropertyInner<TProperty>(out IFProperty? NewProperty,
+        IUStruct Struct, string Name, int Offset, string PropertyName, PropertyVisibility Visibility, 
+        PropertyFuncParam ParamType, Action<IFProperty, int, PropertyVisibility, PropertyFuncParam> Callback)
+    {
+        NewProperty = null;
+        if (!GetProperty(PropertyName, out var PropertyClass)) return false;
         var Alloc = Memory.Malloc(Marshal.SizeOf<TProperty>(), FIELD_ALIGNMENT);
-        SetPropertySuperFields(Factory.CreateFField(Alloc), Name, ClassReflection!, PropertyClass!);
+        SetPropertySuperFields(Factory.CreateFField(Alloc), Name, Struct, PropertyClass);
         NewProperty = Factory.CreateFProperty(Alloc);
-        Callback(NewProperty, Offset, Visibility);
-        LinkToPropertyList(NewProperty, ClassReflection!);
-        return true;
+        Callback(NewProperty, Offset, Visibility, ParamType);
+        LinkToPropertyList(NewProperty, Struct);
+        return true;   
     }
     
+    // Classes Start
     protected bool CreateCopyPropertyInner<TField, TProperty>(out IFProperty? NewProperty,
         string Class, string Name, int Offset, string PropertyName, PropertyVisibility Visibility)
         where TField : unmanaged
@@ -130,6 +152,31 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
         => CreatePropertyInner<TProperty>(out NewProperty, Class, Name,
             Offset, PropertyName, Visibility, SetTextPropertyFields<TField>);
     
+    // Classes End
+    // Functions Start
+    
+    protected bool CreateCopyPropertyInner<TField, TProperty>( IUFunction Function, string Name, int Offset, 
+        string PropertyName, PropertyFuncParam ParamType)
+        where TField : unmanaged
+        where TProperty : unmanaged
+        => CreatePropertyInner<TProperty>(out _, Function, Name,
+            Offset, PropertyName, PropertyVisibility.Public, ParamType, SetCopyPropertyFields<TField>);
+    
+    
+    protected bool CreateStringPropertyInner<TField, TProperty>(IUFunction Function, string Name, int Offset, 
+        string PropertyName, PropertyFuncParam ParamType)
+        where TField : unmanaged
+        where TProperty : unmanaged
+        => CreatePropertyInner<TProperty>(out _, Function, Name,
+            Offset, PropertyName, PropertyVisibility.Public, ParamType, SetStringPropertyFields<TField>);
+    
+    protected bool CreateTextPropertyInner<TField, TProperty>(IUFunction Function, string Name, int Offset, 
+        string PropertyName, PropertyFuncParam ParamType)
+        where TField : unmanaged
+        where TProperty : unmanaged
+        => CreatePropertyInner<TProperty>(out _, Function, Name,
+            Offset, PropertyName, PropertyVisibility.Public, ParamType, SetTextPropertyFields<TField>);    
+    // Functions End
     #endregion
     
     // Used in cases where we're constructing a type parameter for a generic type such as an array or map,
@@ -141,16 +188,15 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
 
     private bool CreatePropertyInner<TProperty>(out IFProperty? NewProperty,
         string Name, int Offset, string PropertyName, PropertyVisibility Visibility,
-        Action<IFProperty, int, PropertyVisibility> Callback)
+        Action<IFProperty, int, PropertyVisibility, PropertyFuncParam> Callback)
         where TProperty : unmanaged
     {
         NewProperty = null;
-        if (!GetProperty(PropertyName, out var PropertyClass))
-            return false;
+        if (!GetProperty(PropertyName, out var PropertyClass)) return false;
         var Alloc = Memory.Malloc(Marshal.SizeOf<TProperty>(), FIELD_ALIGNMENT);
         SetPropertySuperFieldsNoOwner(Factory.CreateFField(Alloc), Name, PropertyClass!);
         NewProperty = Factory.CreateFProperty(Alloc);
-        Callback(NewProperty, Offset, Visibility);
+        Callback(NewProperty, Offset, Visibility, PropertyFuncParam.None);
         LinkToPropertyList(NewProperty, null);
         return true;
     }
@@ -499,6 +545,12 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
     
     #endregion
     
+    #region BLUEPRINT METHODS
+
+    public abstract bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
+    
+    #endregion
+    
     protected delegate byte FProperty_ContainsObjectReference(nint self, nint EncounteredStructProps, EPropertyObjectReferenceType InReferenceType);
 
     protected int FProperty_ContainsObjectReference_Offset;
@@ -520,6 +572,8 @@ public enum PropertyBuilderFlags
     NoDtor = 1 << 2, // No destructor
     Hash = 1 << 3, // Can be hashed
     Skip = 1 << 4, // Skip serialization
+    RefParam = 1 << 5, // Function parmeter passed by reference
+    Return = 1 << 6, // Return value for a function
 }
 
 public struct BooleanMask(byte byteMask, byte fieldMask)
@@ -621,21 +675,33 @@ public abstract class PropertyFactoryDefault(
 
     protected abstract void SetPropertyFieldsInner<T>(IFProperty Property, int Offset,
         PropertyVisibility Visibility, PropertyBuilderFlags PropertyFlags);
+
+    private void SetPropertyFields_FuncParam<T>(IFProperty Property, int Offset, 
+        PropertyVisibility Visibility, PropertyBuilderFlags PropertyFlags, PropertyFuncParam ParamType)
+    {
+        PropertyFlags |= ParamType switch
+        {
+            PropertyFuncParam.None => 0,
+            PropertyFuncParam.Return => PropertyBuilderFlags.Return,
+            PropertyFuncParam.RefParam => PropertyBuilderFlags.RefParam
+        };
+        SetPropertyFieldsInner<T>(Property, Offset, Visibility, PropertyFlags);
+    }
     
     protected override void SetCopyPropertyFields<T>(IFProperty Property, int Offset, 
-        PropertyVisibility Visibility)
+        PropertyVisibility Visibility, PropertyFuncParam ParamType)
     {
         var PropertyFlags = PropertyBuilderFlags.NoCtor | PropertyBuilderFlags.Copy | PropertyBuilderFlags.NoDtor;
-        SetPropertyFieldsInner<T>(Property, Offset, Visibility, PropertyFlags);
+        SetPropertyFields_FuncParam<T>(Property, Offset, Visibility, PropertyFlags, ParamType);
     }
 
     protected override void SetStringPropertyFields<T>(IFProperty Property, int Offset,
-        PropertyVisibility Visibility)
-        => SetPropertyFieldsInner<T>(Property, Offset, Visibility, PropertyBuilderFlags.NoCtor);
+        PropertyVisibility Visibility, PropertyFuncParam ParamType)
+        => SetPropertyFields_FuncParam<T>(Property, Offset, Visibility, PropertyBuilderFlags.NoCtor, ParamType);
     
     protected override void SetTextPropertyFields<T>(IFProperty Property, int Offset,
-        PropertyVisibility Visibility)
-        => SetPropertyFieldsInner<T>(Property, Offset, Visibility, PropertyBuilderFlags.None);
+        PropertyVisibility Visibility, PropertyFuncParam ParamType)
+        => SetPropertyFields_FuncParam<T>(Property, Offset, Visibility, PropertyBuilderFlags.None, ParamType);
 
     protected abstract bool CreateStructInner(
         out IFStructProperty? NewProperty,
@@ -807,4 +873,7 @@ public abstract class PropertyFactoryDefault(
             return false;
         return CreateEnumInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass, Enum);
     }
+
+    public override bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
+        => CreateCopyPropertyInner<byte, FProperty>(function, Name, function.GetTotalParameterSize(), "Int8Property", ParamType);
 }

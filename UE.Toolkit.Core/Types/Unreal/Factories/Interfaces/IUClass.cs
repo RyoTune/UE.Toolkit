@@ -17,4 +17,6 @@ public interface IUClass : IUStruct
     EClassFlags ClassFlags { get; }
     
     EClassCastFlags ClassCastFlags { get; }
+    
+    nint FuncMap { get; }
 }

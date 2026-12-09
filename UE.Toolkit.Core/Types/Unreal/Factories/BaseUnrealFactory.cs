@@ -119,4 +119,5 @@ public abstract class BaseUnrealFactory : IUnrealFactory
     public abstract IFActorSpawnParameters CreateFActorSpawnParameters();
 
     public abstract IFObjectInitializer CreateFObjectInitializer(nint ptr);
+    public abstract IFFrame CreateFFrame(nint ptr);
 }

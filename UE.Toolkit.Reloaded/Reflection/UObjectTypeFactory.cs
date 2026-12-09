@@ -1,4 +1,5 @@
-﻿using System.Runtime.CompilerServices;
+﻿using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using UE.Toolkit.Core.Types.Unreal.Factories;
 using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
@@ -34,6 +35,7 @@ public abstract unsafe class BaseUObjectTypeFactory
     internal static UClass** _pZConstructClass;
 
     protected static IUnrealFactory? _factory_Static;
+    protected static IUnrealClasses? _classes_Static;
     protected static IFClassParams? _classParams;
     private static ConstructUClass? _ConstructUClass_Static;
     
@@ -80,6 +82,69 @@ public abstract unsafe class BaseUObjectTypeFactory
     
     protected readonly object _createClassLock = new();
 
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    internal static void execCSharpFunction(nint pObject, nint pFrame, nint returnValue)
+    {
+        var Object = _factory_Static!.CreateUObject(pObject);
+        var Frame = _factory_Static!.CreateFFrame(pFrame);
+        var ufunction = Frame.CurrentNativeFunction;
+        if (ufunction == null)
+        {
+            Log.Error($"{nameof(execCSharpFunction)} || FFrame->CurrentNativeFunction must be non-null for Toolkit blueprint methods!");
+            return;
+        }
+        var scratch = Marshal.AllocHGlobal(1);
+        foreach (var (index, field) in ufunction.ChildProperties.Select((x, i) => (i, x)))
+        {
+            var prop = _factory_Static!.CreateFProperty(field.Ptr); // TODO: alloc by prop size
+            // prop.ElementSize
+            if (Frame.Code == nint.Zero)
+            {
+                var currField = Frame.PropertyChainForCompiledIn;
+                Frame.PropertyChainForCompiledIn = currField!.Next;
+                FFrame_StepExplicit_Static!(pFrame, scratch, currField.Ptr);
+            }
+            else
+            {
+                FFrame_Step(pFrame, pObject, scratch);
+            }
+        }
+
+        var funcName = ufunction.NamePrivate.ToString();
+        var callback = _classes_Static!.GetToolkitBlueprintFunction(Object.ClassPrivate, funcName);
+        if (callback == null)
+        {
+            Log.Error($"{nameof(execCSharpFunction)} || Could not find the C# function for \"{funcName}\"");
+            return;
+        }
+        var delegateType = callback.GetType();
+        var invoke = delegateType.GetMethod("Invoke");
+        if (invoke == null)
+        {
+            Log.Error($"{nameof(execCSharpFunction)} || Could not get \"Invoke\" method from delegate {funcName}");
+            return;           
+        }
+        // var paramCount = invoke.GetParameters().Length;
+        callback.DynamicInvoke([*(byte*)scratch != 0]);
+        Marshal.FreeHGlobal(scratch);
+    }
+    
+    // [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static void FFrame_Step(nint pFrame, nint pObject, nint returnValue)
+    {
+        var Frame = _factory_Static!.CreateFFrame(pFrame);
+        var opcode = Frame.Code;
+        Frame.Code++;
+        ((delegate* unmanaged[Stdcall]<nint, nint, nint, void>)((nint*)GNatives)[opcode])(pFrame, pObject, returnValue);
+    }
+    
+    private static UnrealClasses.FFrame_StepExplicitProperty? FFrame_StepExplicit_Static;
+
+    internal void SetStepExplicitStatic(UnrealClasses.FFrame_StepExplicitProperty func)
+        => FFrame_StepExplicit_Static ??= func;
+    
+    private static nint GNatives;
+
     protected BaseUObjectTypeFactory(IUnrealFactory factory, IUnrealMemory memory, IUnrealClasses classes, BaseTypeFactory typeFactory)
     {
         Factory = factory;
@@ -88,9 +153,12 @@ public abstract unsafe class BaseUObjectTypeFactory
         TypeFactory = typeFactory;
 
         _factory_Static = Factory;
+        _classes_Static = Classes;
         
         _ConstructUClass = new();
         _ProcessNewlyLoadedUObjects = new();
+        
+        Project.Scans.AddScan("GNatives", x => GNatives = x);
     }
 
     public bool CreateClass(
@@ -117,12 +185,12 @@ public abstract unsafe class BaseUObjectTypeFactory
             GetPrivateStaticClass(packageName, className, extraSize, SuperClass);
             if ((nint)(*_pStaticClass) == nint.Zero)
             {
-                Log.Error($"{nameof(CreateClass)}: GetPrivateStaticClassBody failed!");
+                Log.Error($"{nameof(CreateClass)} || GetPrivateStaticClassBody failed!");
                 return false;
             }
             if (!TypeFactory.CreateClassParam(Name, extraSize, out _classParams))
             {
-                Log.Error($"{nameof(CreateClass)}: Could not construct class param!");
+                Log.Error($"{nameof(CreateClass)} || Could not construct class param!");
                 return false;
             }
             SetConstructUClass_Static();

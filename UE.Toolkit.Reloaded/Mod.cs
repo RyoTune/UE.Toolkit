@@ -91,6 +91,7 @@ public class Mod : ModBase, IExports
         _factory.CreateReturnParam = _methods.CreateReturnParam;
         _state = new(_factory, _classes);
         _spawning = new(_classes, _factory, _state);
+        _classes.Spawning = _spawning;
         _writer = new(_objects, _tables, _memory, _classes, _factory);
         _toolkit = new(_writer, _essentials);
         

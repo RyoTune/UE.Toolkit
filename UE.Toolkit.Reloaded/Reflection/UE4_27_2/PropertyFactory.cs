@@ -1,20 +1,24 @@
 ﻿using System.Runtime.InteropServices;
+using UE.Toolkit.Core.Types;
 using UE.Toolkit.Core.Types.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.Factories;
 using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
-using UE.Toolkit.Core.Types.Unreal.UE4_27_2;
+using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
 using UE.Toolkit.Interfaces;
 using FField = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FField;
 using FName = UE.Toolkit.Core.Types.Unreal.UE5_4_4.FName;
 using EObjectFlags = UE.Toolkit.Core.Types.Unreal.UE5_4_4.EObjectFlags;
 using FArrayProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FArrayProperty;
 using FBoolProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FBoolProperty;
+using FEnumProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FEnumProperty;
 using FFieldClass = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FFieldClass;
 using FMapProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FMapProperty;
 using FObjectProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FObjectProperty;
 using FProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FProperty;
 using FStructProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FStructProperty;
 using UClass = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UClass;
+using UEnum = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UEnum;
+using UFunction = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UFunction;
 using UObjectBase = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UObjectBase;
 using UScriptStruct = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UScriptStruct;
 using UStruct = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UStruct;
@@ -63,6 +67,13 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
             InsertPropertyLink(TargetProp, Property);
             if (NextProp != null) InsertPropertyLink(Property, NextProp);
         }
+    }
+
+    internal override unsafe void LinkToFunctionList(IUFunction Function, IUClass Reflect)
+    {
+        var funcMapDict = new TMapDictionary<FName, Ptr<UFunction>>((TMap<FName, Ptr<UFunction>>*)Reflect.FuncMap, Memory);
+        var pNewFunction = new Ptr<UFunction>((UFunction*)Function.Ptr);
+        funcMapDict.AddValue(Function.NamePrivate, pNewFunction);
     }
     
     protected override unsafe void SetPropertySuperFieldsNoOwner(IFField Field, string Name, FieldClassGlobal PropertyClass)

@@ -613,6 +613,13 @@ public unsafe class UnrealClasses : IUnrealClasses
     }
 
     #endregion
+    
+    #region Add Function Parameter Methods
+
+    public bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
+        => PropertyFactory.AddI8Parameter(function, Name, ParamType);
+    
+    #endregion
 
     #region IUnrealClasses Add Property Controls
 
@@ -708,6 +715,56 @@ public unsafe class UnrealClasses : IUnrealClasses
         else UObjectTypeFactory._getPrivateStaticClassBody_UE4 ??= GetPrivateStaticClassBodyUE4;
         return UObjectTypeFactory.CreateClass(Name, extraSize, ObjectConstructor, ClassConstructor, SuperClass, WithinClass, out Out);
     }
+
+    public bool AddBlueprintMethod<TDelegate>(
+        string Class,
+        string Name,
+        Action<IUFunction> PostConstruct,
+        TDelegate Callback
+    ) where TDelegate: Delegate
+    {
+        UObjectTypeFactory.SetStepExplicitStatic(_FFrame_StepExplicitProperty.Wrapper);
+        if (!GetClassInfoFromName("UFunction", out var funcClass))
+        {
+            Log.Error($"{nameof(AddBlueprintMethod)} || Could not find class info for UFunction");
+            return false;
+        }
+        if (!GetClassInfoFromName(Class, out var parentClass))
+        {
+            Log.Error($"{nameof(AddBlueprintMethod)} || Could not find class info for {Class}");
+            return false;           
+        }
+        var funcObj = Spawning!.SpawnObject(Name, funcClass!, parentClass!);
+        if (funcObj == null)
+        {
+            Log.Error($"{nameof(AddBlueprintMethod)} || Could not create the UFunction instance");
+            return false;           
+        }
+        var newFunc = Factory.CreateUFunction(funcObj.Ptr);
+        PropertyFactory.LinkToFunctionList(newFunc, parentClass);
+        PostConstruct(newFunc); // Add function parameters
+        // newFunc.FunctionFlags = EFunctionFlags.FUNC_Final | EFunctionFlags.FUNC_Native | EFunctionFlags.FUNC_Static | EFunctionFlags.FUNC_Public | EFunctionFlags.FUNC_BlueprintPure | EFunctionFlags.FUNC_BlueprintCallable;
+        newFunc.FunctionFlags = EFunctionFlags.FUNC_Final | EFunctionFlags.FUNC_Native | EFunctionFlags.FUNC_Public | EFunctionFlags.FUNC_BlueprintPure | EFunctionFlags.FUNC_BlueprintCallable;
+        newFunc.PropertiesSize = newFunc.GetTotalParameterSize();
+        newFunc.MinAlignment = 1;
+        newFunc.ParamCount = newFunc.ChildProperties.Count();
+        newFunc.ParamSize = newFunc.ChildProperties.Select(x => Factory.CreateFProperty(x.Ptr).ElementSize).Sum();
+        newFunc.ReturnValueOffset = 0xffff;
+        newFunc.FunctionPtr = (nint)(delegate* unmanaged[Stdcall]<nint, nint, nint, void>)(&BaseUObjectTypeFactory.execCSharpFunction);
+        var className = parentClass.NamePrivate.ToString();
+        ToolkitBPFunctions.TryAdd(className, []);
+        ToolkitBPFunctions[className][Name] = Callback;
+        return true;
+    }
+    
+    internal delegate void FFrame_StepExplicitProperty(nint frame, nint result, nint property);
+
+    internal SHFunction<FFrame_StepExplicitProperty> _FFrame_StepExplicitProperty;
+
+    private readonly Dictionary<string, Dictionary<string, Delegate>> ToolkitBPFunctions = [];
+
+    public Delegate? GetToolkitBlueprintFunction(IUClass Class, string Name)
+        => ToolkitBPFunctions.TryGetValue(Class.NamePrivate.ToString(), out var delegates) ? delegates.GetValueOrDefault(Name) : null;
 
 #endregion
     
@@ -819,6 +876,7 @@ public unsafe class UnrealClasses : IUnrealClasses
     private IUnrealObjects Objects;
     private IReloadedHooks Hooks;
     private ResolveAddress Address;
+    internal IUnrealSpawning? Spawning;
 
     private BasePropertyFactory PropertyFactory;
     private BaseTypeFactory TypeFactory;
@@ -852,6 +910,7 @@ public unsafe class UnrealClasses : IUnrealClasses
         _GetStaticStruct = new(GetStaticStructImpl);
         _GetStaticEnum = new(GetStaticEnumImpl);
         _ConstructUScriptStruct = new(ConstructUScriptStructImpl);
+        _FFrame_StepExplicitProperty = new();
 
         // Store the vtable for each DataTable's row type. Since structs don't have default objects like classes, we
         // have to obtain it from the first entry of each DataTable, so at least once instance of a row's type must
