@@ -923,7 +923,13 @@ public unsafe class FFrameUE4_27_2(nint ptr, IUnrealFactory factory)
     }
 
     public IFProperty? MostRecentProperty => _self->MostRecentProperty != null ? _factory.CreateFProperty((nint)_self->MostRecentProperty) : null;
-    public IntPtr MostRecentPropertyAddress => _self->MostRecentPropertyAddress;
+
+    public IntPtr MostRecentPropertyAddress
+    {
+        get => _self->MostRecentPropertyAddress;
+        set => _self->MostRecentPropertyAddress = value;
+    }
+    
     public IFFrame? PreviousFrame => _self->PreviousFrame != null ? _factory.CreateFFrame((nint)_self->PreviousFrame) : null;
     public IntPtr OutParms => _self->OutParms;
 

@@ -6,7 +6,7 @@ public interface IFFrame : IPtr
     IUObject? Object { get; }
     nint Code { get; set; }
     IFProperty? MostRecentProperty { get; }
-    nint MostRecentPropertyAddress { get; }
+    nint MostRecentPropertyAddress { get; set; }
     IFFrame? PreviousFrame { get; }
     nint OutParms { get; }
     IFField? PropertyChainForCompiledIn { get; set; }

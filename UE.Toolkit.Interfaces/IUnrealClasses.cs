@@ -885,7 +885,7 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Name">Name of the parameter</param>
     /// <param name="ParamType">Parameter settings</param>
     /// <returns>True if the parameter was added successfully.</returns>
-    public bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
+    public bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
     
     /// <summary>
     /// Adds an Int16 parameter to a function. Intended for inserting parameters to a new blueprint function.
@@ -894,7 +894,7 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Name">Name of the parameter</param>
     /// <param name="ParamType">Parameter settings</param>
     /// <returns>True if the parameter was added successfully.</returns>
-    public bool AddI16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
+    public bool AddI16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
     
     /// <summary>
     /// Adds an Int32 parameter to a function. Intended for inserting parameters to a new blueprint function.
@@ -903,7 +903,7 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Name">Name of the parameter</param>
     /// <param name="ParamType">Parameter settings</param>
     /// <returns>True if the parameter was added successfully.</returns>
-    public bool AddI32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
+    public bool AddI32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
     
     /// <summary>
     /// Adds an Int64 parameter to a function. Intended for inserting parameters to a new blueprint function.
@@ -912,7 +912,7 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Name">Name of the parameter</param>
     /// <param name="ParamType">Parameter settings</param>
     /// <returns>True if the parameter was added successfully.</returns>
-    public bool AddI64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
+    public bool AddI64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
     
     /// <summary>
     /// Adds an UInt8 parameter to a function. Intended for inserting parameters to a new blueprint function.
@@ -921,7 +921,7 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Name">Name of the parameter</param>
     /// <param name="ParamType">Parameter settings</param>
     /// <returns>True if the parameter was added successfully.</returns>
-    public bool AddU8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
+    public bool AddU8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
     
     /// <summary>
     /// Adds an UInt16 parameter to a function. Intended for inserting parameters to a new blueprint function.
@@ -930,7 +930,7 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Name">Name of the parameter</param>
     /// <param name="ParamType">Parameter settings</param>
     /// <returns>True if the parameter was added successfully.</returns>
-    public bool AddU16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
+    public bool AddU16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
     
     /// <summary>
     /// Adds an UInt32 parameter to a function. Intended for inserting parameters to a new blueprint function.
@@ -939,7 +939,7 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Name">Name of the parameter</param>
     /// <param name="ParamType">Parameter settings</param>
     /// <returns>True if the parameter was added successfully.</returns>
-    public bool AddU32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
+    public bool AddU32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
     
     /// <summary>
     /// Adds an UInt64 parameter to a function. Intended for inserting parameters to a new blueprint function.
@@ -948,7 +948,7 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Name">Name of the parameter</param>
     /// <param name="ParamType">Parameter settings</param>
     /// <returns>True if the parameter was added successfully.</returns>
-    public bool AddU64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
+    public bool AddU64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
     
     /// <summary>
     /// Adds a float parameter to a function. Intended for inserting parameters to a new blueprint function.
@@ -957,7 +957,7 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Name">Name of the parameter</param>
     /// <param name="ParamType">Parameter settings</param>
     /// <returns>True if the parameter was added successfully.</returns>
-    public bool AddF32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
+    public bool AddF32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
     
     /// <summary>
     /// Adds a double parameter to a function. Intended for inserting parameters to a new blueprint function.
@@ -966,7 +966,101 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Name">Name of the parameter</param>
     /// <param name="ParamType">Parameter settings</param>
     /// <returns>True if the parameter was added successfully.</returns>
-    public bool AddF64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
+    public bool AddF64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+ 
+    /// <summary>
+    /// Adds a C-style parameter to a function. Intended for inserting parameters to a new blueprint function.
+    /// </summary>
+    /// <param name="function">The target function</param>
+    /// <param name="Name">Name of the parameter</param>
+    /// <param name="ParamType">Parameter settings</param>
+    /// <returns>True if the parameter was added successfully.</returns>
+    public bool AddCBoolParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    
+    /// <summary>
+    /// Adds a bitflag-style parameter to a function. Intended for inserting parameters to a new blueprint function.
+    /// </summary>
+    /// <param name="function">The target function</param>
+    /// <param name="Name">Name of the parameter</param>
+    /// <param name="ParamType">Parameter settings</param>
+    /// <returns>True if the parameter was added successfully.</returns>
+    public bool AddBitBoolParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    
+    /// <summary>
+    /// Adds a <b>by-reference</b> struct parameter to a function. Intended for inserting parameters to a new blueprint function.
+    /// </summary>
+    /// <param name="function">The target function</param>
+    /// <param name="Name">Name of the parameter</param>
+    /// <param name="ParamType">Parameter settings</param>
+    /// <returns>True if the parameter was added successfully.</returns>
+    public bool AddStructParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    
+    /// <summary>
+    /// Adds a by-reference object parameter to a function. Intended for inserting parameters to a new blueprint function.
+    /// </summary>
+    /// <param name="function">The target function</param>
+    /// <param name="Name">Name of the parameter</param>
+    /// <param name="ParamType">Parameter settings</param>
+    /// <returns>True if the parameter was added successfully.</returns>
+    public bool AddObjectParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    
+    /// <summary>
+    /// Adds a by-reference class parameter to a function. Intended for inserting parameters to a new blueprint function.
+    /// </summary>
+    /// <param name="function">The target function</param>
+    /// <param name="Name">Name of the parameter</param>
+    /// <param name="ParamType">Parameter settings</param>
+    /// <returns>True if the parameter was added successfully.</returns>
+    public bool AddClassParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);    
+    
+    /// <summary>
+    /// Adds an FName parameter to a function. Intended for inserting parameters to a new blueprint function.
+    /// </summary>
+    /// <param name="function">The target function</param>
+    /// <param name="Name">Name of the parameter</param>
+    /// <param name="ParamType">Parameter settings</param>
+    /// <returns>True if the parameter was added successfully.</returns>
+    public bool AddNameParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out); 
+    
+    /// <summary>
+    /// Adds an FString parameter to a function. Intended for inserting parameters to a new blueprint function.
+    /// </summary>
+    /// <param name="function">The target function</param>
+    /// <param name="Name">Name of the parameter</param>
+    /// <param name="ParamType">Parameter settings</param>
+    /// <returns>True if the parameter was added successfully.</returns>
+    public bool AddStringParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out); 
+    
+    /// <summary>
+    /// Adds an FText parameter by-reference to a function. Intended for inserting parameters to a new blueprint function.
+    /// </summary>
+    /// <param name="function">The target function</param>
+    /// <param name="Name">Name of the parameter</param>
+    /// <param name="ParamType">Parameter settings</param>
+    /// <returns>True if the parameter was added successfully.</returns>
+    public bool AddTextParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    
+    /// <summary>
+    /// Adds an Array (TArray) containing elements of the property defined in Inner as a parameter to a function.
+    /// Intended for inserting parameters to a new blueprint function.
+    /// </summary>
+    /// <param name="function">The target function</param>
+    /// <param name="Name">Name of the parameter</param>
+    /// <param name="Inner">Array element type</param>
+    /// <param name="ParamType">Parameter settings</param>
+    /// <returns>True if the parameter was added successfully.</returns>
+    public bool AddArrayParameter(IUFunction function, string Name, PropertyFuncParam ParamType, IFProperty Inner, out IFProperty? Out);
+    
+    /// <summary>
+    /// Adds a Map (TMap) with it's key and value types defined in Key and Value as a parameter to a function.
+    /// Intended for inserting parameters to a new blueprint function.
+    /// </summary>
+    /// <param name="function">The target function</param>
+    /// <param name="Name">Name of the parameter</param>
+    /// <param name="Inner">Array element type</param>
+    /// <param name="ParamType">Parameter settings</param>
+    /// <returns>True if the parameter was added successfully.</returns>
+    public bool AddMapParameter(IUFunction function, string Name, PropertyFuncParam ParamType, IFProperty Key, IFProperty Value, out IFProperty? Out);
     
     #endregion 
     /// <summary>
@@ -1092,7 +1186,6 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     [Obsolete("Use CreateScriptStruct using the PostConstruct callback instead")]
     public bool CreateScriptStruct(string Name, int Size, List<IFPropertyParams> Fields, out IUScriptStruct? Out);
 
-
     /// <summary>
     /// Create a new UE struct definition at runtime which can be used by Blueprints and Object XML. This can be used
     /// to annotate instances of another struct with an inner type.
@@ -1103,6 +1196,18 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Out">New script struct.</param>
     /// <returns>True if the struct was created successfully</returns>
     public bool CreateScriptStruct(string Name, int Size, Action<IUScriptStruct> PostConstruct, out IUScriptStruct? Out);
+    
+    /// <summary>
+    /// Create a new UE struct definition at runtime which can be used by Blueprints and Object XML. This can be used
+    /// to annotate instances of another struct with an inner type.
+    /// </summary>
+    /// <param name="Name">Name of the new struct.</param>
+    /// <param name="Size">Size of the new struct.</param>
+    /// <param name="Out">New script struct.</param>
+    /// <typeparam name="TStruct">Struct definition to construct</typeparam>
+    /// <returns>True if the struct was created successfully</returns>
+    public bool CreateScriptStruct<TStruct>(string Name, int Size, out IUScriptStruct? Out) where TStruct : unmanaged;
+    
     #endregion
     
     #region New Class Construction
@@ -1143,13 +1248,8 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <typeparam name="TObject">The target class.</typeparam>
     /// <typeparam name="TDelegate">The delegate type.</typeparam>
     /// <returns>True if the method was added</returns>
-    public bool AddBlueprintMethod<TObject>(
-        string Name,
-        // Action<IUFunction> PostConstruct,
-        Delegate Delegate
-        // PropertyFunction Flags
-    ) 
-        => AddBlueprintMethod(typeof(TObject).Name, Name, /*PostConstruct,*/ Delegate/*, Flags*/);
+    public bool AddBlueprintMethod<TObject>(string Name, Delegate Delegate) 
+        => AddBlueprintMethod(typeof(TObject).Name, Name, Delegate);
     
     /// <summary>
     /// Adds a new blueprint method at runtime to an existing UE class. This can be used to reimplement the methods
@@ -1163,13 +1263,7 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Flags">Settings for the function.</param>
     /// <typeparam name="TDelegate">The delegate type.</typeparam>
     /// <returns>True if the method was added</returns>
-    public bool AddBlueprintMethod(
-        string Class,
-        string Name,
-        // Action<IUFunction> PostConstruct,
-        Delegate Delegate
-        // PropertyFunction Flags
-    );
+    public bool AddBlueprintMethod(string Class, string Name, Delegate Delegate);
 
     #endregion
 

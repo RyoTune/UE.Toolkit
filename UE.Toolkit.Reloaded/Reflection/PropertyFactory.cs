@@ -113,7 +113,7 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
         NewProperty = null;
         if (!TryGetClass(Class, out var ClassReflection)) return false;
         return CreatePropertyInner<TProperty>(out NewProperty, ClassReflection!, Name, Offset,
-            PropertyName, Visibility, PropertyFuncParam.None, Callback);
+            PropertyName, Visibility, PropertyFuncParam.NOT_A_PARAM, Callback);
     }
 
     private bool CreatePropertyInner<TProperty>(out IFProperty? NewProperty,
@@ -155,26 +155,26 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
     // Classes End
     // Functions Start
     
-    protected bool CreateCopyPropertyInner<TField, TProperty>( IUFunction Function, string Name, int Offset, 
-        string PropertyName, PropertyFuncParam ParamType)
+    protected bool CreateCopyPropertyInner<TField, TProperty>(out IFProperty? NewProperty, IUFunction Function, 
+        string Name, int Offset, string PropertyName, PropertyFuncParam ParamType)
         where TField : unmanaged
         where TProperty : unmanaged
-        => CreatePropertyInner<TProperty>(out _, Function, Name,
+        => CreatePropertyInner<TProperty>(out NewProperty, Function, Name,
             Offset, PropertyName, PropertyVisibility.Public, ParamType, SetCopyPropertyFields<TField>);
     
     
-    protected bool CreateStringPropertyInner<TField, TProperty>(IUFunction Function, string Name, int Offset, 
-        string PropertyName, PropertyFuncParam ParamType)
+    protected bool CreateStringPropertyInner<TField, TProperty>(out IFProperty? NewProperty, IUFunction Function, 
+        string Name, int Offset, string PropertyName, PropertyFuncParam ParamType)
         where TField : unmanaged
         where TProperty : unmanaged
-        => CreatePropertyInner<TProperty>(out _, Function, Name,
+        => CreatePropertyInner<TProperty>(out NewProperty, Function, Name,
             Offset, PropertyName, PropertyVisibility.Public, ParamType, SetStringPropertyFields<TField>);
     
-    protected bool CreateTextPropertyInner<TField, TProperty>(IUFunction Function, string Name, int Offset, 
-        string PropertyName, PropertyFuncParam ParamType)
+    protected bool CreateTextPropertyInner<TField, TProperty>(out IFProperty? NewProperty, IUFunction Function, 
+        string Name, int Offset, string PropertyName, PropertyFuncParam ParamType)
         where TField : unmanaged
         where TProperty : unmanaged
-        => CreatePropertyInner<TProperty>(out _, Function, Name,
+        => CreatePropertyInner<TProperty>(out NewProperty, Function, Name,
             Offset, PropertyName, PropertyVisibility.Public, ParamType, SetTextPropertyFields<TField>);    
     // Functions End
     #endregion
@@ -234,6 +234,17 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
                 "BoolProperty", Visibility))
             return false;
         NewProperty = Factory.CreateFBoolProperty(BaseProperty!.Ptr);
+        SetBoolPropertyFields(NewProperty, Mask);
+        return true;
+    }
+    
+    protected bool CreateBoolPropertyInner(out IFProperty? BaseProperty, IUFunction Function, string Name, int Offset, 
+        PropertyFuncParam FuncParam, BooleanMask Mask)
+    {
+        if (!CreateCopyPropertyInner<byte, FBoolProperty>(out BaseProperty,
+                Function, Name, Offset, "BoolProperty", FuncParam))
+            return false;
+        var NewProperty = Factory.CreateFBoolProperty(BaseProperty!.Ptr);
         SetBoolPropertyFields(NewProperty, Mask);
         return true;
     }
@@ -547,16 +558,20 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
     
     #region BLUEPRINT METHODS
 
-    public abstract bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
-    public abstract bool AddI16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
-    public abstract bool AddI32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
-    public abstract bool AddI64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
-    public abstract bool AddU8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
-    public abstract bool AddU16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
-    public abstract bool AddU32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
-    public abstract bool AddU64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
-    public abstract bool AddF32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
-    public abstract bool AddF64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType);
+    public abstract bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public abstract bool AddI16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public abstract bool AddI32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public abstract bool AddI64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public abstract bool AddU8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public abstract bool AddU16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public abstract bool AddU32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public abstract bool AddU64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public abstract bool AddF32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public abstract bool AddF64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public abstract bool AddCBoolParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public abstract bool AddNameParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public abstract bool AddStringParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public abstract bool AddTextParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
     
     #endregion
     
@@ -583,6 +598,7 @@ public enum PropertyBuilderFlags
     Skip = 1 << 4, // Skip serialization
     RefParam = 1 << 5, // Function parmeter passed by reference
     Return = 1 << 6, // Return value for a function
+    FuncParam = 1 << 7, // Is a function param
 }
 
 public struct BooleanMask(byte byteMask, byte fieldMask)
@@ -690,9 +706,10 @@ public abstract class PropertyFactoryDefault(
     {
         PropertyFlags |= ParamType switch
         {
-            PropertyFuncParam.None => 0,
-            PropertyFuncParam.Return => PropertyBuilderFlags.Return,
-            PropertyFuncParam.RefParam => PropertyBuilderFlags.RefParam
+            PropertyFuncParam.None => PropertyBuilderFlags.FuncParam,
+            PropertyFuncParam.Return => PropertyBuilderFlags.FuncParam | PropertyBuilderFlags.Return,
+            PropertyFuncParam.RefParam => PropertyBuilderFlags.FuncParam | PropertyBuilderFlags.RefParam,
+            PropertyFuncParam.NOT_A_PARAM => 0,
         };
         SetPropertyFieldsInner<T>(Property, Offset, Visibility, PropertyFlags);
     }
@@ -889,43 +906,60 @@ public abstract class PropertyFactoryDefault(
         return LastProperty != null ? (LastProperty.Offset_Internal + LastProperty.ElementSize + (typeSize - 1)) & ~(typeSize - 1) : 0;
     }
 
-    public override bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => CreateCopyPropertyInner<byte, FProperty>(function, Name, GetOffsetForNextParameter(function, sizeof(byte)), 
+    public override bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => CreateCopyPropertyInner<byte, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(byte)), 
             "Int8Property", ParamType);
 
-    public override bool AddI16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => CreateCopyPropertyInner<short, FProperty>(function, Name, GetOffsetForNextParameter(function, sizeof(short)),
+    public override bool AddI16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => CreateCopyPropertyInner<short, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(short)),
             "Int16Property", ParamType);
     
-    public override bool AddI32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => CreateCopyPropertyInner<int, FProperty>(function, Name, GetOffsetForNextParameter(function, sizeof(int)), 
+    public override bool AddI32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => CreateCopyPropertyInner<int, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(int)), 
             "IntProperty", ParamType);
 
-    public override bool AddI64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => CreateCopyPropertyInner<long, FProperty>(function, Name, GetOffsetForNextParameter(function, sizeof(long)),
+    public override bool AddI64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => CreateCopyPropertyInner<long, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(long)),
             "Int64Property", ParamType);
     
-    public override bool AddU8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => CreateCopyPropertyInner<byte, FProperty>(function, Name, GetOffsetForNextParameter(function, sizeof(byte)), 
+    public override bool AddU8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => CreateCopyPropertyInner<byte, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(byte)), 
             "Int8Property", ParamType);
 
-    public override bool AddU16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => CreateCopyPropertyInner<short, FProperty>(function, Name, GetOffsetForNextParameter(function, sizeof(short)),
+    public override bool AddU16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => CreateCopyPropertyInner<short, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(short)),
             "UInt16Property", ParamType);
     
-    public override bool AddU32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => CreateCopyPropertyInner<int, FProperty>(function, Name, GetOffsetForNextParameter(function, sizeof(int)), 
+    public override bool AddU32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => CreateCopyPropertyInner<int, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(int)), 
             "UInt32Property", ParamType);
 
-    public override bool AddU64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => CreateCopyPropertyInner<long, FProperty>(function, Name, GetOffsetForNextParameter(function, sizeof(long)),
+    public override bool AddU64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => CreateCopyPropertyInner<long, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(long)),
             "UInt64Property", ParamType);
     
-    public override bool AddF32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => CreateCopyPropertyInner<float, FProperty>(function, Name, GetOffsetForNextParameter(function, sizeof(float)), 
+    public override bool AddF32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => CreateCopyPropertyInner<float, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(float)), 
             "FloatProperty", ParamType);
 
-    public override bool AddF64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => CreateCopyPropertyInner<double, FProperty>(function, Name, GetOffsetForNextParameter(function, sizeof(double)),
+    public override bool AddF64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => CreateCopyPropertyInner<double, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(double)),
             "DoubleProperty", ParamType);
+
+    public override bool AddCBoolParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out)
+        => CreateBoolPropertyInner(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(double)), 
+            ParamType, new(1, 255));  
+    
+    public override unsafe bool AddNameParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => CreateCopyPropertyInner<FName, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(FName)),
+            "NameProperty", ParamType);
+    
+    public override unsafe bool AddStringParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => CreateStringPropertyInner<FName, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(FString)),
+            "StrProperty", ParamType);
+    
+    public override unsafe bool AddTextParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => CreateStringPropertyInner<FName, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(nint)),
+            "TextProperty", ParamType);
 }

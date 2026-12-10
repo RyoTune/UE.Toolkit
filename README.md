@@ -33,10 +33,12 @@
 | Type Information |✅|✅|✅|✅|✅|✅|✅|✅|✅
 | Custom Constructor |✅|✅|✅|✅|✅|✅|✅|✅|✅
 | Add Properties |✅|✅|✅|✅|✅|✅|✅|✅|✅
-| Register Struct |✅|✅|✅|✅|✅|✅|✅|✅|✅
 | Get Current World |✅|✅|✅|✅|✅|✅|✅|✅|✅
 | Spawn Actors |✅|✅|✅️|✅|✅|✅|✅|✅|✅
 | Call Blueprint Methods |✅|✅|✅|✅|✅|✅|✅|✅|✅
+| Add Blueprint Methods |✅|✅|✅|✅|✅|✅|✅|✅|✅ 
+| Create Custom Structs |✅|✅|✅|✅|✅|✅|✅|✅|✅
+| Create Custom Classes |✅|✅|✅|✅|✅|✅|✅|✅|✅
 
 Features marked with ❔ are currently untested.
 

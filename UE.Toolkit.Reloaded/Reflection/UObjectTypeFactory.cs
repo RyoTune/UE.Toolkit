@@ -1,10 +1,13 @@
 ﻿using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using UE.Toolkit.Core.Types.Interfaces;
+using UE.Toolkit.Core.Types.Unreal.Common.FunctionParam;
 using UE.Toolkit.Core.Types.Unreal.Factories;
 using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
 using UE.Toolkit.Interfaces;
+using UE.Toolkit.Reloaded.Common.GameConfigs;
 using UE.Toolkit.Reloaded.Reflection.Common;
 using UE.Toolkit.Reloaded.Unreal;
 using UClass = UE.Toolkit.Core.Types.Unreal.UE5_4_4.UClass;
@@ -43,6 +46,7 @@ public abstract unsafe class BaseUObjectTypeFactory
     internal UnrealClasses.GetPrivateStaticClassBody_UE5? _getPrivateStaticClassBody_UE5;
     
     internal static Dictionary<Type, Func<nint, object>>? CopyToCSharpParam;
+    internal static Dictionary<Type, Action<nint, object>>? TypeToFuncParam;
 
     protected void SetConstructUClass_Static()
     {
@@ -102,38 +106,77 @@ public abstract unsafe class BaseUObjectTypeFactory
             Log.Error($"{nameof(execCSharpFunction)} || Could not find the C# function for \"{funcName}\"");
             return;
         }
-        var delegateType = callback.GetType();
-        var invoke = delegateType.GetMethod("Invoke");
-        if (invoke == null)
-        {
-            Log.Error($"{nameof(execCSharpFunction)} || Could not get \"Invoke\" method from delegate \"{funcName}\"");
-            return;
-        }
         var scratch = Marshal.AllocHGlobal(ufunction.ParamSize);
         var invokeParams = new object[ufunction.HasReturnValue() ? ufunction.ParamCount - 1 : ufunction.ParamCount];
-        var funcParams = invoke.GetParameters();
+        var funcParams = callback.Method.GetParameters();
+        var paramTypes = funcParams.Select(
+            x => x.ParameterType.IsByRef ? x.ParameterType.GetElementType()! : x.ParameterType)
+            .ToArray();
+        var outParmOffset = Enumerable.Repeat(-1, invokeParams.Length).ToArray();
+        var outParmAddr = Enumerable.Repeat(nint.Zero, invokeParams.Length).ToArray();
+        IFProperty? returnProp = null;
         foreach (var (index, field) in ufunction.ChildProperties.Select((x, i) => (i, x)))
         {
-            var prop = _factory_Static!.CreateFProperty(field.Ptr); // TODO: alloc by prop size
+            var prop = _factory_Static!.CreateFProperty(field.Ptr);
+            if (prop.PropertyFlags.HasFlag(EPropertyFlags.CPF_ReturnParm))
+            {
+                returnProp = prop;
+                break;
+            }
             var ptr = scratch + prop.Offset_Internal;
+            if (prop.PropertyFlags.HasFlag(EPropertyFlags.CPF_OutParm))
+            {
+                outParmOffset[index] = prop.Offset_Internal;
+                Frame.MostRecentPropertyAddress = nint.Zero;
+            }
             if (Frame.Code == nint.Zero)
             {
                 var currField = Frame.PropertyChainForCompiledIn;
                 Frame.PropertyChainForCompiledIn = currField!.Next;
                 FFrame_StepExplicit_Static!(pFrame, ptr, currField.Ptr);
             }
-            else
+            else FFrame_Step(pFrame, pObject, ptr);
+            
+            if (prop.PropertyFlags.HasFlag(EPropertyFlags.CPF_OutParm))
+                outParmAddr[index] = Frame.MostRecentPropertyAddress;
+            
+            if (!CopyToCSharpParam!.TryGetValue(paramTypes[index], out var cb))
             {
-                FFrame_Step(pFrame, pObject, ptr);
-            }
-            if (!CopyToCSharpParam!.TryGetValue(funcParams[index].ParameterType, out var cb))
-            {
-                Log.Error($"{nameof(execCSharpFunction)} || No copy to parameter method for \"{funcParams[index].ParameterType.FullName}\" is available");
-                return;   
+                Log.Error($"{nameof(execCSharpFunction)} || No copy to parameter method for \"{paramTypes[index].FullName}\" is available");
+                Marshal.FreeHGlobal(scratch);
+                return;
             }
             invokeParams[index] = cb(ptr);
         }
-        callback.DynamicInvoke(invokeParams);
+        if (Frame.Code != nint.Zero) Frame.Code++;
+        var result = callback.DynamicInvoke(invokeParams);
+        
+        // Copy by-reference parameters
+        for (var i = 0; i < invokeParams.Length; i++)
+        {
+            if (outParmOffset[i] != -1)
+            {
+                if (TypeToFuncParam!.TryGetValue(paramTypes[i], out var cb3))
+                {
+                    cb3(outParmAddr[i], invokeParams[i]);
+                }
+                else
+                {
+                    Log.Error($"{nameof(execCSharpFunction)} || No copy to out parameter value type \"{paramTypes[i].FullName}\" is available");
+                    Marshal.FreeHGlobal(scratch);
+                    return;
+                }
+            }
+        }
+        
+        // Return value
+        if (returnProp == null)
+        {
+            Marshal.FreeHGlobal(scratch);
+            return;
+        }
+        if (TypeToFuncParam!.TryGetValue(callback.Method.ReturnType, out var cb2)) cb2(returnValue, result!);
+        else Log.Error($"{nameof(execCSharpFunction)} || No copy to return value type \"{callback.Method.ReturnType.FullName}\" is available");
         Marshal.FreeHGlobal(scratch);
     }
     
@@ -180,6 +223,25 @@ public abstract unsafe class BaseUObjectTypeFactory
             { typeof(ulong), x => *(ulong*)x },
             { typeof(float), x => *(float*)x },
             { typeof(double), x => *(double*)x },
+            { typeof(bool), x => *(bool*)x },
+            { typeof(FName), x => *(FName*)x },
+            { typeof(FString), x => *(FString*)x },
+            { GameConfig.Instance.GetFText(), x => *(nint*)x },
+        };
+
+        TypeToFuncParam = new()
+        {
+            { typeof(sbyte), (ret, val) => *(byte*)ret = (byte)val },
+            { typeof(short), (ret, val) => *(short*)ret = (short)val },
+            { typeof(int), (ret, val) => *(int*)ret = (int)val },
+            { typeof(long), (ret, val) => *(long*)ret = (long)val },
+            { typeof(byte), (ret, val) => *(byte*)ret = (byte)val },
+            { typeof(ushort), (ret, val) => *(ushort*)ret = (ushort)val },
+            { typeof(uint), (ret, val) => *(uint*)ret = (uint)val },
+            { typeof(ulong), (ret, val) => *(ulong*)ret = (ulong)val },
+            { typeof(float), (ret, val) => *(float*)ret = (float)val },
+            { typeof(double), (ret, val) => *(double*)ret = (double)val },
+            { typeof(bool), (ret, val) => *(bool*)ret = (bool)val },
         };
     }
 

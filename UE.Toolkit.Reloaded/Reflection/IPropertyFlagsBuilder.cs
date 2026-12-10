@@ -20,7 +20,9 @@ public abstract class DefaultPropertyFlagsBuilder : IPropertyFlagsBuilder
         // var ListFlags = FlagsForNextProperty != PropertyBuilderFlags.None;
         InFlags |= FlagsForNextProperty;
         FlagsForNextProperty = PropertyBuilderFlags.None;
-        var Flags = EPropertyFlags.CPF_Edit | EPropertyFlags.CPF_BlueprintVisible;
+        var Flags = InFlags.HasFlag(PropertyBuilderFlags.FuncParam)
+            ? EPropertyFlags.CPF_Parm
+            : EPropertyFlags.CPF_Edit | EPropertyFlags.CPF_BlueprintVisible;
         if (InFlags.HasFlag(PropertyBuilderFlags.NoCtor)) Flags |= EPropertyFlags.CPF_ZeroConstructor;
         if (InFlags.HasFlag(PropertyBuilderFlags.Copy)) Flags |= EPropertyFlags.CPF_IsPlainOldData;
         if (InFlags.HasFlag(PropertyBuilderFlags.NoDtor)) Flags |= EPropertyFlags.CPF_NoDestructor;

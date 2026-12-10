@@ -1,5 +1,4 @@
 ﻿using System.Collections.Concurrent;
-using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -14,8 +13,6 @@ using UE.Toolkit.Interfaces;
 using UE.Toolkit.Reloaded.Common;
 using UE.Toolkit.Reloaded.Common.GameConfigs;
 using UE.Toolkit.Reloaded.Reflection;
-using UE.Toolkit.Reloaded.Reflection.Common;
-using FObjectInitializer = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FObjectInitializer;
 // ReSharper disable InconsistentNaming
 
 namespace UE.Toolkit.Reloaded.Unreal;
@@ -182,22 +179,6 @@ public unsafe class UnrealClasses : IUnrealClasses
                 var FieldTypeName = ((FFieldClass*)Property.ClassPrivate.Ptr)->Name;
                 FieldTypes.TryAdd(FieldTypeName.ComparisonIndex.Value,
                     new(Property.VTable, Property.ClassPrivate));
-                /*
-                if (PropertyFactory.CheckPropertyEquality("ClassProperty", FieldTypeName.ComparisonIndex.Value))
-                {
-                    var Prop = Factory.CreateFClassProperty(Property.Ptr);
-                    var Object = Factory.CreateUObject(This.Ptr);
-                    Log.Debug($"{Object.NamePrivate}->{Prop.NamePrivate}: (offset 0x{Prop.Offset_Internal:x}, size 0x{Prop.ElementSize:x}): {Prop.PropertyClass.NamePrivate} (size: 0x{Prop.PropertyClass.PropertiesSize:x})");
-                }
-                */
-                /*
-                if (PropertyFactory.CheckPropertyEquality("ArrayProperty", FieldTypeName.ComparisonIndex.Value))
-                {
-                    var Prop = Factory.CreateFArrayProperty(Property.Ptr);
-                    var Object = Factory.CreateUObject(This.Ptr);
-                    Log.Debug($"{Object.NamePrivate}->{Prop.NamePrivate}: (offset 0x{Prop.Offset_Internal:x}, size 0x{Prop.ElementSize:x}): TArray<{Prop.Inner.ClassPrivate.Name} {Prop.Inner.NamePrivate}>");
-                }
-                */
             }
         }
     }
@@ -621,35 +602,65 @@ public unsafe class UnrealClasses : IUnrealClasses
     
     #region Add Function Parameter Methods
 
-    public bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => PropertyFactory.AddI8Parameter(function, Name, ParamType);
+    public bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => PropertyFactory.AddI8Parameter(function, Name, ParamType, out Out);
     
-    public bool AddI16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => PropertyFactory.AddI16Parameter(function, Name, ParamType);
+    public bool AddI16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => PropertyFactory.AddI16Parameter(function, Name, ParamType, out Out);
     
-    public bool AddI32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => PropertyFactory.AddI32Parameter(function, Name, ParamType);
+    public bool AddI32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => PropertyFactory.AddI32Parameter(function, Name, ParamType, out Out);
     
-    public bool AddI64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => PropertyFactory.AddI64Parameter(function, Name, ParamType);
+    public bool AddI64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => PropertyFactory.AddI64Parameter(function, Name, ParamType, out Out);
     
-    public bool AddU8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => PropertyFactory.AddU8Parameter(function, Name, ParamType);
+    public bool AddU8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => PropertyFactory.AddU8Parameter(function, Name, ParamType, out Out);
     
-    public bool AddU16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => PropertyFactory.AddU16Parameter(function, Name, ParamType);
+    public bool AddU16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => PropertyFactory.AddU16Parameter(function, Name, ParamType, out Out);
     
-    public bool AddU32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => PropertyFactory.AddU32Parameter(function, Name, ParamType);
+    public bool AddU32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => PropertyFactory.AddU32Parameter(function, Name, ParamType, out Out);
     
-    public bool AddU64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => PropertyFactory.AddU64Parameter(function, Name, ParamType);
+    public bool AddU64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => PropertyFactory.AddU64Parameter(function, Name, ParamType, out Out);
     
-    public bool AddF32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => PropertyFactory.AddF32Parameter(function, Name, ParamType);
+    public bool AddF32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => PropertyFactory.AddF32Parameter(function, Name, ParamType, out Out);
     
-    public bool AddF64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType)
-        => PropertyFactory.AddF64Parameter(function, Name, ParamType);
+    public bool AddF64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => PropertyFactory.AddF64Parameter(function, Name, ParamType, out Out);
+
+    public bool AddCBoolParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => PropertyFactory.AddCBoolParameter(function, Name, ParamType, out Out);
+    
+    public bool AddBitBoolParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => throw new NotImplementedException();
+    
+    public bool AddStructParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => throw new NotImplementedException();
+    
+    public bool AddObjectParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => throw new NotImplementedException();
+    
+    public bool AddClassParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => throw new NotImplementedException();
+    
+    public bool AddNameParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => PropertyFactory.AddNameParameter(function, Name, ParamType, out Out);
+    
+    public bool AddStringParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => PropertyFactory.AddStringParameter(function, Name, ParamType, out Out);
+    
+    public bool AddTextParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+        => PropertyFactory.AddTextParameter(function, Name, ParamType, out Out);
+    
+    public bool AddArrayParameter(IUFunction function, string Name, PropertyFuncParam ParamType, IFProperty Inner, out IFProperty? Out)
+        => throw new NotImplementedException();
+    
+    public bool AddMapParameter(IUFunction function, string Name, PropertyFuncParam ParamType, IFProperty Key, IFProperty Value, out IFProperty? Out)
+        => throw new NotImplementedException();
     
     #endregion
 
@@ -697,7 +708,7 @@ public unsafe class UnrealClasses : IUnrealClasses
 
     private readonly object _createStructLock = new();
 
-    public bool CreateScriptStruct(string Name, int Size, List<IFPropertyParams> Fields, out IUScriptStruct? Out)
+    private bool CreateScriptStructInner(string Name, int Size, List<IFPropertyParams> Fields, out IUScriptStruct? Out)
     {
         Out = null;
         lock (_createStructLock)
@@ -714,23 +725,18 @@ public unsafe class UnrealClasses : IUnrealClasses
         return true;
     }
 
+    public bool CreateScriptStruct(string Name, int Size, List<IFPropertyParams> Fields, out IUScriptStruct? Out)
+        => CreateScriptStructInner(Name, Size, Fields, out Out);
+
     public bool CreateScriptStruct(string Name, int Size, Action<IUScriptStruct> PostConstruct, out IUScriptStruct? Out)
     {
-        Out = null;
-        lock (_createStructLock)
-        {
-            if (!TypeFactory.CreateStructParam(Name, Size, [], out var Param))
-                return false;
-            var pScriptStruct = nint.Zero;
-            ConstructUScriptStructImpl((nint)(&pScriptStruct), Param.Ptr);   
-            Out = Factory.CreateUScriptStruct(pScriptStruct);
-        }
-        // Immediately insert new ScriptStructs into the map so we can add additional properties to it without
-        // waiting for UStruct::Link
-        ScriptStructs.TryAdd(Out.NamePrivate.ToString(), Out);
-        PostConstruct(Out);
+        if (!CreateScriptStructInner(Name, Size, [], out Out)) return false;
+        PostConstruct(Out!);
         return true;
     }
+
+    public bool CreateScriptStruct<TStruct>(string Name, int Size, out IUScriptStruct? Out) where TStruct : unmanaged
+        => throw new NotImplementedException();
 
 
     public bool CreateClass(
@@ -748,15 +754,26 @@ public unsafe class UnrealClasses : IUnrealClasses
         return UObjectTypeFactory.CreateClass(Name, extraSize, ObjectConstructor, ClassConstructor, SuperClass, WithinClass, out Out);
     }
 
-    private readonly Dictionary<Type, Func<IUFunction, string, PropertyFuncParam, bool>> TypeToFPropertyParam;
+    private delegate bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
 
-    public bool AddBlueprintMethod(
-        string Class,
-        string Name,
-        // Action<IUFunction> PostConstruct,
-        Delegate Delegate
-        // PropertyFunction Flags
-    )
+    private readonly Dictionary<Type, CreateParameter> TypeToFPropertyParam;
+    
+    private delegate bool CreateProperty(IUStruct function, string Name, int Offset, out IFProperty? Out);
+    
+    private readonly Dictionary<Type, CreateProperty> TypeToFPropertyField;
+
+    private bool TryAddParameterToFunction(IUFunction Func, string Name, Type Type, PropertyFuncParam Flags)
+    {
+        if (TypeToFPropertyParam.TryGetValue(Type, out var callback))
+        {
+            callback(Func, Name, Flags, out _);
+            return true;
+        }
+        Log.Error($"{nameof(AddBlueprintMethod)} || Could not determine the FProperty type for \"{Name}\" ({Type.FullName})");
+        return false;
+    }
+
+    public bool AddBlueprintMethod(string Class, string Name, Delegate Delegate)
     {
         // Get Function/target class and create new function object
         UObjectTypeFactory.SetStepExplicitStatic(_FFrame_StepExplicitProperty.Wrapper);
@@ -778,30 +795,20 @@ public unsafe class UnrealClasses : IUnrealClasses
         }
         var newFunc = Factory.CreateUFunction(funcObj.Ptr);
         PropertyFactory.LinkToFunctionList(newFunc, parentClass);
-        // PostConstruct(newFunc); // Add function parameters
-        
+        // Add parameters
         foreach (var param in Delegate.Method.GetParameters())
         {
-            if (TypeToFPropertyParam.TryGetValue(param.ParameterType, out var callback))
-            {
-                callback(newFunc, param.Name, PropertyFuncParam.None);
-                continue;
-            }
-            Log.Error($"{nameof(AddBlueprintMethod)} || Could not determine the FProperty type for \"{param.ParameterType.FullName}\"");
+            var paramFlags = param.ParameterType.IsByRef ? PropertyFuncParam.RefParam : PropertyFuncParam.None;
+            var paramType = param.ParameterType.IsByRef ? param.ParameterType.GetElementType() : param.ParameterType;
+            if (!TryAddParameterToFunction(newFunc, param.Name, paramType, paramFlags)) 
+                return false;   
+        }
+        if (Delegate.Method.ReturnType != typeof(void)
+            && !TryAddParameterToFunction(newFunc, "ReturnValue", Delegate.Method.ReturnType, PropertyFuncParam.Return))
             return false;
-        }
-        
-        // Add parameters
-        var funcParams = Delegate.GetType().GetMethod("Invoke").GetParameters();
-        foreach (var param in funcParams)
-        {
-            Log.Information($"{param.Name} = {param.ParameterType.FullName}");
-        }
-
-        var attrib = Delegate.Method.GetCustomAttribute(typeof(UFunctionAttribute));
-        
         
         // Setup properties
+        var attrib = Delegate.Method.GetCustomAttribute(typeof(UFunctionAttribute));
         newFunc.FunctionFlags = EFunctionFlags.FUNC_Final | EFunctionFlags.FUNC_Native | EFunctionFlags.FUNC_Public | EFunctionFlags.FUNC_BlueprintCallable;
         if (attrib != null)
         {
@@ -1039,7 +1046,13 @@ public unsafe class UnrealClasses : IUnrealClasses
             { typeof(ulong), AddU64Parameter },
             { typeof(float), AddF32Parameter },
             { typeof(double), AddF64Parameter },
+            { typeof(bool), AddCBoolParameter },
+            { typeof(FName), AddNameParameter },
+            { typeof(FString), AddStringParameter },
+            { GameConfig.Instance.GetFText(), AddTextParameter },
         };
+
+        TypeToFPropertyField = [];
     }
 }
 

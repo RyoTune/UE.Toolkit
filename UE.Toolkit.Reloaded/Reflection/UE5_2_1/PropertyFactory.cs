@@ -6,9 +6,15 @@ using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
 using UE.Toolkit.Interfaces;
 
+using FArrayProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FArrayProperty;
+using FBoolProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FBoolProperty;
+using FEnumProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FEnumProperty;
 using FField = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FField;
 using FFieldClass = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FFieldClass;
+using FMapProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FMapProperty;
 using FProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FProperty;
+using FObjectProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FObjectProperty;
+using FStructProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FStructProperty;
 using UObjectBase = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UObjectBase;
 // ReSharper disable InconsistentNaming
 
@@ -103,11 +109,12 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
     
     protected override unsafe void SetBoolPropertyFields(IFBoolProperty Property, BooleanMask Mask) 
     {
+        Log.Information($"SetBoolPropertyFields: {Mask.FieldMask}, {Mask.ByteMask}");
         var pBoolProperty = (FBoolProperty*)Property.Ptr;
-        pBoolProperty->FieldSize = (byte)Marshal.SizeOf<byte>();
-        pBoolProperty->ByteOffset = 0;
-        pBoolProperty->ByteMask = Mask.ByteMask;
-        pBoolProperty->FieldMask = Mask.FieldMask;       
+        pBoolProperty->field_size = (byte)Marshal.SizeOf<byte>();
+        pBoolProperty->byte_offset = 0;
+        pBoolProperty->byte_mask = Mask.ByteMask;
+        pBoolProperty->field_mask = Mask.FieldMask;       
     }
     
     protected override bool CreateStructInner(
@@ -133,7 +140,7 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
             pProperty->property_flags = Flags.CreatePropertyFlags(Visibility, PropertyBuilderFlags.None);
             SetPropertyFieldDefaults(pProperty, Offset);
         }
-        unsafe { ((FStructProperty*)NewProperty.Ptr)->Struct = (UScriptStruct*)ScriptStruct.Ptr; }
+        unsafe { ((FStructProperty*)NewProperty.Ptr)->struct_data = (UE.Toolkit.Core.Types.Unreal.UE4_27_2.UScriptStruct*)ScriptStruct.Ptr; }
         LinkToPropertyList(NewProperty, ClassReflection);
         return true;
     }
@@ -157,7 +164,7 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
             SetPropertyFieldDefaults(pProperty, Offset);
         }
         LinkToPropertyList(NewProperty, null);
-        unsafe { ((FObjectProperty*)NewProperty.Ptr)->PropertyClass = (UClass*)FieldClass!.Ptr; } // Our "class"
+        unsafe { ((FObjectProperty*)NewProperty.Ptr)->prop_class = (UE.Toolkit.Core.Types.Unreal.UE4_27_2.UClass*)FieldClass!.Ptr; } // Our "class"
         return true;
     }
     
@@ -186,7 +193,7 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
             pProperty->property_flags = Flags.CreatePropertyFlags(Visibility, PropertyBuilderFlags.None);
             SetPropertyFieldDefaults(pProperty, Offset);
         }
-        unsafe { ((FObjectProperty*)NewProperty.Ptr)->PropertyClass = (UClass*)FieldClass.Ptr; }
+        unsafe { ((FObjectProperty*)NewProperty.Ptr)->prop_class = (UE.Toolkit.Core.Types.Unreal.UE4_27_2.UClass*)FieldClass.Ptr; }
         LinkToPropertyList(NewProperty, ClassReflection!);
         return true;
     }
@@ -213,7 +220,7 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
             pProperty->property_flags = Flags.CreatePropertyFlags(Visibility, PropertyBuilderFlags.NoCtor);
             SetPropertyFieldDefaults(pProperty, Offset);
         }
-        unsafe { ((FArrayProperty*)Alloc)->Inner = (UE.Toolkit.Core.Types.Unreal.UE5_4_4.FProperty*)Inner.Ptr; }
+        unsafe { ((FArrayProperty*)Alloc)->inner = (FProperty*)Inner.Ptr; }
         LinkToPropertyList(NewProperty, ClassReflection);
         Inner.SetOwnerFField(NewProperty);
         return true;
@@ -243,8 +250,8 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
             pProperty->property_flags = Flags.CreatePropertyFlags(Visibility, PropertyBuilderFlags.NoCtor);
             SetPropertyFieldDefaults(pProperty, Offset);
         }
-        unsafe { ((FMapProperty*)Alloc)->KeyProp = (UE.Toolkit.Core.Types.Unreal.UE5_4_4.FProperty*)Key.Ptr; }
-        unsafe { ((FMapProperty*)Alloc)->ValueProp = (UE.Toolkit.Core.Types.Unreal.UE5_4_4.FProperty*)Value.Ptr; }
+        unsafe { ((FMapProperty*)Alloc)->key_prop = (FProperty*)Key.Ptr; }
+        unsafe { ((FMapProperty*)Alloc)->value_prop = (FProperty*)Value.Ptr; }
         LinkToPropertyList(NewProperty, ClassReflection);
         Key.SetOwnerFField(NewProperty);
         Value.SetOwnerFField(NewProperty);
@@ -282,8 +289,8 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
             _ => CreateU64
         };
         CreateNewProp(out ReprProp, Name, 0, Visibility);
-        unsafe { ((FEnumProperty*)Alloc)->UnderlyingProp = (UE.Toolkit.Core.Types.Unreal.UE5_4_4.FProperty*)ReprProp.Ptr; }
-        unsafe { ((FEnumProperty*)Alloc)->Enum = (UEnum*)Enum.Ptr; }
+        unsafe { ((FEnumProperty*)Alloc)->underlying_type = (FProperty*)ReprProp.Ptr; }
+        unsafe { ((FEnumProperty*)Alloc)->enum_data = (UE.Toolkit.Core.Types.Unreal.UE4_27_2.UEnum*)Enum.Ptr; }
         LinkToPropertyList(NewProperty, ClassReflection);
         ReprProp.SetOwnerFField(NewProperty);
         return true;
