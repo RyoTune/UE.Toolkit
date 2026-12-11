@@ -1196,17 +1196,31 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Out">New script struct.</param>
     /// <returns>True if the struct was created successfully</returns>
     public bool CreateScriptStruct(string Name, int Size, Action<IUScriptStruct> PostConstruct, out IUScriptStruct? Out);
+
+    /// <summary>
+    /// Create a new UE struct definition at runtime which can be used by Blueprints and Object XML. This can be used
+    /// to annotate instances of another struct with an inner type.
+    /// </summary>
+    /// <param name="Name">Name of the new struct.</param>
+    /// <param name="Out">New script struct.</param>
+    /// <typeparam name="TStruct">Struct definition to construct</typeparam>
+    /// <returns>True if the struct was created successfully</returns>
+    public bool CreateScriptStruct<TStruct>(out IUScriptStruct? Out) where TStruct : unmanaged
+    {
+        var typeName = typeof(TStruct).Name;
+        var name = typeName.StartsWith('F') ? typeName[1..] : typeName;
+        return CreateScriptStruct<TStruct>(name, out Out);
+    } 
     
     /// <summary>
     /// Create a new UE struct definition at runtime which can be used by Blueprints and Object XML. This can be used
     /// to annotate instances of another struct with an inner type.
     /// </summary>
     /// <param name="Name">Name of the new struct.</param>
-    /// <param name="Size">Size of the new struct.</param>
     /// <param name="Out">New script struct.</param>
     /// <typeparam name="TStruct">Struct definition to construct</typeparam>
     /// <returns>True if the struct was created successfully</returns>
-    public bool CreateScriptStruct<TStruct>(string Name, int Size, out IUScriptStruct? Out) where TStruct : unmanaged;
+    public bool CreateScriptStruct<TStruct>(string Name, out IUScriptStruct? Out) where TStruct : unmanaged;
     
     #endregion
     
@@ -1235,18 +1249,49 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
         IUClass WithinClass,
         out IUClass? Out
     );
+    
+    /// <summary>
+    /// Create a new UE class definition at runtime which can be used by Blueprints. This can be used to reimplement
+    /// the structure and methods for a C++ UObject in your Unreal project that is not in the game.
+    /// </summary>
+    /// <param name="Name">Name of the new class.</param>
+    /// <param name="ObjectConstructor">Constructor used to initialize a class instance.
+    /// Equivalent to InternalConstructor for C++ Unreal classes.</param>
+    /// <param name="SuperClass">The class that this inherits from.</param>
+    /// <param name="WithinClass">The (super)type that the owner object must have to maintain an instance of this class.</param>
+    /// <param name="Out">New class.</param>
+    /// <typeparam name="TObject">Class definition to construct</typeparam>
+    /// <returns>True if the class was created successfully</returns>
+    public bool CreateClass<TObject>(string Name, Action<nint> ObjectConstructor, IUClass SuperClass, 
+        IUClass WithinClass, out IUClass? Out) where TObject : unmanaged;
+
+    /// <summary>
+    /// Create a new UE class definition at runtime which can be used by Blueprints. This can be used to reimplement
+    /// the structure and methods for a C++ UObject in your Unreal project that is not in the game.
+    /// </summary>
+    /// <param name="ObjectConstructor">Constructor used to initialize a class instance.
+    /// Equivalent to InternalConstructor for C++ Unreal classes.</param>
+    /// <param name="SuperClass">The class that this inherits from.</param>
+    /// <param name="WithinClass">The (super)type that the owner object must have to maintain an instance of this class.</param>
+    /// <param name="Out">New class.</param>
+    /// <typeparam name="TObject">Class definition to construct</typeparam>
+    /// <returns>True if the class was created successfully</returns>
+    public bool CreateClass<TObject>(Action<nint> ObjectConstructor, IUClass SuperClass, IUClass WithinClass,
+        out IUClass? Out)
+        where TObject : unmanaged
+    {
+        var typeName = typeof(TObject).Name;
+        var name = typeName.StartsWith('U') || typeName.StartsWith('A') ? typeName[1..] : typeName;
+        return CreateClass<TObject>(name, ObjectConstructor, SuperClass, WithinClass, out Out);   
+    }
 
     /// <summary>
     /// Adds a new blueprint method at runtime to an existing UE class. This can be used to reimplement the methods
     /// for a Blueprint visible function you defined in your Unreal project in C++ and is not in the game.
     /// </summary>
     /// <param name="Name">Name of the new function.</param>
-    /// <param name="PostConstruct">Constructor called after the class is added to the class's function list.
-    /// Use this to set the function's parameters and return value for the type reflection system.</param>
     /// <param name="Delegate">A C# delegate that is called when Blueprints invokes the function</param>
-    /// <param name="Flags">Settings for the function.</param>
     /// <typeparam name="TObject">The target class.</typeparam>
-    /// <typeparam name="TDelegate">The delegate type.</typeparam>
     /// <returns>True if the method was added</returns>
     public bool AddBlueprintMethod<TObject>(string Name, Delegate Delegate) 
         => AddBlueprintMethod(typeof(TObject).Name, Name, Delegate);
@@ -1257,13 +1302,30 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// </summary>
     /// <param name="Class">Name of the target class.</param>
     /// <param name="Name">Name of the new function.</param>
-    /// <param name="PostConstruct">Constructor called after the class is added to the class's function list.
-    /// Use this to set the function's parameters and return value for the type reflection system.</param>
     /// <param name="Delegate">A C# delegate that is called when Blueprints invokes the function</param>
-    /// <param name="Flags">Settings for the function.</param>
-    /// <typeparam name="TDelegate">The delegate type.</typeparam>
     /// <returns>True if the method was added</returns>
     public bool AddBlueprintMethod(string Class, string Name, Delegate Delegate);
+    
+    /// <summary>
+    /// Adds a new blueprint method at runtime to an existing UE class. This can be used to reimplement the methods
+    /// for a Blueprint visible function you defined in your Unreal project in C++ and is not in the game.
+    /// </summary>
+    /// <param name="Delegate">A C# delegate that is called when Blueprints invokes the function</param>
+    /// <typeparam name="TObject">The target class.</typeparam>
+    /// <returns>True if the method was added</returns>
+    public bool AddBlueprintMethod<TObject>(Delegate Delegate) 
+        => AddBlueprintMethod(typeof(TObject).Name, Delegate.Method.Name, Delegate);
+    
+    /// <summary>
+    /// Adds a new blueprint method at runtime to an existing UE class. This can be used to reimplement the methods
+    /// for a Blueprint visible function you defined in your Unreal project in C++ and is not in the game.
+    /// </summary>
+    /// <param name="Class">Name of the target class.
+    /// Use this to set the function's parameters and return value for the type reflection system.</param>
+    /// <param name="Delegate">A C# delegate that is called when Blueprints invokes the function</param>
+    /// <returns>True if the method was added</returns>
+    public bool AddBlueprintMethod(string Class, Delegate Delegate)
+        => AddBlueprintMethod(Class, Delegate.Method.Name, Delegate);
 
     #endregion
 

@@ -5,7 +5,7 @@ namespace UE.Toolkit.Interfaces;
 /// <summary>
 /// Unreal strings API.
 /// </summary>
-public unsafe interface IUnrealStrings
+public unsafe interface IUnrealStrings : IStaticLoadObjectString
 {
     /// <summary>
     /// Gets the string representation of a <see cref="FText"/>.
@@ -38,4 +38,20 @@ public unsafe interface IUnrealStrings
     /// <param name="index">Member index to get name of.</param>
     /// <returns>The enum member's name.</returns>
     string UEnumGetDisplayNameTextByIndex(nint userEnum, int index);
+}
+
+public interface IStaticLoadObjectString
+{
+    /// <summary>
+    /// Creates a path string for StaticLoadObject. wchar_t* on UE 5.6 and earlier, TStringView<wchar_t> on UE 5.7.
+    /// For internal use.
+    /// </summary>
+    /// <param name="text">String content</param>
+    /// <returns>The wchar_t* or TStringView<wchar_t></returns>
+    nint CreateStringForStaticLoadObject(string? text = null);
+
+    /// <summary>
+    /// Free a path string used for StaticLoadObject. For internal use.
+    /// </summary>
+    void FreeStringForStaticLoadObject(nint ptr);
 }

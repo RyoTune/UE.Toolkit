@@ -14,4 +14,6 @@ public interface IUFunction : IUStruct
     nint FunctionPtr { get; set; }
 
     bool HasReturnValue() => ReturnValueOffset != 0xffff;
+
+    bool IsStatic() => FunctionFlags.HasFlag(EFunctionFlags.FUNC_Static);
 }

@@ -1,11 +1,9 @@
 ﻿using System.Collections.Concurrent;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Reloaded.Hooks.Definitions;
 using UE.Toolkit.Core.Types.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.Common;
-using UE.Toolkit.Core.Types.Unreal.Common.FunctionDecl;
 using UE.Toolkit.Core.Types.Unreal.Factories;
 using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
@@ -106,6 +104,14 @@ public unsafe class UnrealClasses : IUnrealClasses
         var ClassName = Marshal.PtrToStringUni(name);
         if (ClassName == null) return;
         Classes.GetOrAdd(ClassName, Factory.CreateUClass((nint)(*returnClass)));
+        /*
+        IUClass? currentClass = Factory.CreateUClass((nint)(*returnClass));
+        while (currentClass != null)
+        {
+            Classes.GetOrAdd(ClassName, currentClass);
+            currentClass = currentClass.GetSuperClass();
+        }
+        */
     }
     
     internal void AddToClassList(IUClass pClass)
@@ -210,26 +216,15 @@ public unsafe class UnrealClasses : IUnrealClasses
     }
 
     private nint GetStaticStructImpl(nint pInRegister, nint pStructOuter, nint pStructName, nint Size, int Crc)
-    {
-        /*
-        // UPackage::GamePackage
-        var StructOuter = Factory.CreateUObject(pStructOuter);
-        // var StructName = Marshal.PtrToStringUni(pStructName);
-        var PackageName = StructOuter.NamePrivate.ToString();
-        Log.Debug($"GetStaticStruct was called: {PackageName}");
-        PackageNameToUObject.TryAdd(PackageName, StructOuter);
-        // Log.Debug($"GetStaticStruct({StructName}): (outer: {StructOuter.NamePrivate}, size: 0x{Size:x}, crc: 0x{Crc:x})");
-        */
-        return _GetStaticStruct!.Hook!.OriginalFunction(pInRegister, pStructOuter, pStructName, Size, Crc);
-    }
-
+        => _GetStaticStruct!.Hook!.OriginalFunction(pInRegister, pStructOuter, pStructName, Size, Crc);
+    
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint GetStaticStructCallback() => GetStaticStructCurrentCallback!();
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    internal static nint FStructProperty_OuterFunc_Callback() => PackageNameToUObject[PackageNameToUObjectKey].Ptr;
+    internal static nint FStructProperty_OuterFunc_Callback() => PackageNameToUObject[PackageNameToUObjectKey!].Ptr;
 
-    private delegate void ConstructUScriptStruct(nint ppScriptStruct, nint pStructParams);
+    internal delegate void ConstructUScriptStruct(nint ppScriptStruct, nint pStructParams);
 
     private SHFunction<ConstructUScriptStruct> _ConstructUScriptStruct;
 
@@ -286,317 +281,155 @@ public unsafe class UnrealClasses : IUnrealClasses
         return pEnum;
     }
 
-    public bool GetEnumInfoFromName(string Name, out IUEnum? Value)
-        => Enums.TryGetValue(Name, out Value);
+    public bool GetEnumInfoFromName(string Name, out IUEnum? Value) => Enums.TryGetValue(Name, out Value);
 
     // START ADD PROPERTIES
 
     public bool AddI8Property(string Class, string Name, int Offset, out IFProperty? Property)
-    {
-        Property = null;
-        return PropertyFactory.CreateI8(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateI8(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     public bool AddI16Property(string Class, string Name, int Offset, out IFProperty? Property) 
-    {
-        Property = null;
-        return PropertyFactory.CreateI16(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateI16(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     public bool AddI32Property(string Class, string Name, int Offset, out IFProperty? Property)
-        
-    {
-        Property = null;
-        return PropertyFactory.CreateI32(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateI32(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     public bool AddI64Property(string Class, string Name, int Offset, out IFProperty? Property)
-        
-    {
-        Property = null;
-        return PropertyFactory.CreateI64(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateI64(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     public bool AddU8Property(string Class, string Name, int Offset, out IFProperty? Property)
-        
-    {
-        Property = null;
-        return PropertyFactory.CreateU8(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateU8(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     public bool AddU16Property(string Class, string Name, int Offset, out IFProperty? Property)
-        
-    {
-        Property = null;
-        return PropertyFactory.CreateU16(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateU16(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     public bool AddU32Property(string Class, string Name, int Offset, out IFProperty? Property)
-        
-    {
-        Property = null;
-        return PropertyFactory.CreateU32(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateU32(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     public bool AddU64Property(string Class, string Name, int Offset, out IFProperty? Property)
-        
-    {
-        Property = null;
-        return PropertyFactory.CreateU64(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateU64(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     public bool AddF32Property(string Class, string Name, int Offset, out IFProperty? Property)
-        
-    {
-        Property = null;
-        return PropertyFactory.CreateF32(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateF32(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     public bool AddF64Property(string Class, string Name, int Offset, out IFProperty? Property)
-        
-    {
-        Property = null;
-        return PropertyFactory.CreateF64(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateF64(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     public bool AddCBoolProperty(string Class, string Name, int Offset, out IFBoolProperty? Property)
-        
-    {
-        Property = null;
-        return PropertyFactory.CreateCBool(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateCBool(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
-    public bool AddBitBoolProperty(string Class, string Name, int Offset, int Bit,
-        out IFBoolProperty? Property) 
-    {
-        Property = null;
-        return PropertyFactory.CreateBitBool(out Property, Class, Name, Offset, Bit, PropertyVisibility.Public);
-    }
+    public bool AddBitBoolProperty(string Class, string Name, int Offset, int Bit, out IFBoolProperty? Property) 
+        => PropertyFactory.CreateBitBool(out Property, Class, Name, Offset, Bit, PropertyVisibility.Public);
 
     public bool AddStructProperty<TField>(string Class, string Name, int Offset, out IFStructProperty? Property)
         where TField : unmanaged
-    {
-        Property = null;
-        return PropertyFactory.CreateStruct<TField>(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateStruct<TField>(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     public bool AddObjectProperty<TField>(string Class, string Name, int Offset, out IFObjectProperty? Property)
         where TField : unmanaged
-    {
-        Property = null;
-        return PropertyFactory.CreateObject<TField>(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateObject<TField>(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     public bool AddClassProperty<TField>(string Class, string Name, int Offset, out IFClassProperty? Property)
         where TField : unmanaged
-    {
-        Property = null;
-        return PropertyFactory.CreateClass<TField>(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateClass<TField>(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     public bool AddNameProperty(string Class, string Name, int Offset, out IFProperty? Property)
-    {
-        Property = null;
-        return PropertyFactory.CreateName(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateName(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     public bool AddStringProperty(string Class, string Name, int Offset, out IFProperty? Property)
-        
-    {
-        Property = null;
-        return PropertyFactory.CreateString(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateString(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     public bool AddTextProperty(string Class, string Text, int Offset, out IFProperty? Property)
-        
-    {
-        Property = null;
-        return PropertyFactory.CreateText(out Property, Class, Text, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateText(out Property, Class, Text, Offset, PropertyVisibility.Public);
 
-    public bool AddArrayProperty(string Class, string Name, int Offset, IFProperty Inner,
-        out IFArrayProperty? Property) 
-    {
-        Property = null;
-        return PropertyFactory.CreateArray(out Property, Class, Name, Offset, PropertyVisibility.Public, Inner);
-    }
+    public bool AddArrayProperty(string Class, string Name, int Offset, IFProperty Inner, out IFArrayProperty? Property) 
+        => PropertyFactory.CreateArray(out Property, Class, Name, Offset, PropertyVisibility.Public, Inner);
 
     public bool AddMapProperty(string Class, string Name, int Offset,
         IFProperty Key, IFProperty Value, out IFMapProperty? Property) 
-    {
-        Property = null;
-        return PropertyFactory.CreateMap(out Property, Class, Name, Offset, PropertyVisibility.Public, Key, Value);
-    }
+        => PropertyFactory.CreateMap(out Property, Class, Name, Offset, PropertyVisibility.Public, Key, Value);
 
     public bool AddEnumProperty<TField>(string Class, string Name, int Offset, out IFEnumProperty? Property)
         where TField : unmanaged
-    {
-        Property = null;
-        return PropertyFactory.CreateEnum<TField>(out Property, Class, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateEnum<TField>(out Property, Class, Name, Offset, PropertyVisibility.Public);
 
     // Struct Field Extension Methods (no parent)
 
     public bool AddI8Property(string Name, int Offset, out IFProperty? Property)
-    {
-        Property = null;
-        return PropertyFactory.CreateI8(out Property, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateI8(out Property, Name, Offset, PropertyVisibility.Public);
 
     public bool AddI16Property(string Name, int Offset, out IFProperty? Property)
-    {
-        Property = null;
-        return PropertyFactory.CreateI16(out Property, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateI16(out Property, Name, Offset, PropertyVisibility.Public);
 
     public bool AddI32Property(string Name, int Offset, out IFProperty? Property)
-
-    {
-        Property = null;
-        return PropertyFactory.CreateI32(out Property, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateI32(out Property, Name, Offset, PropertyVisibility.Public);
 
     public bool AddI64Property(string Name, int Offset, out IFProperty? Property)
-
-    {
-        Property = null;
-        return PropertyFactory.CreateI64(out Property, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateI64(out Property, Name, Offset, PropertyVisibility.Public);
 
     public bool AddU8Property(string Name, int Offset, out IFProperty? Property)
-
-    {
-        Property = null;
-        return PropertyFactory.CreateU8(out Property, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateU8(out Property, Name, Offset, PropertyVisibility.Public);
 
     public bool AddU16Property(string Name, int Offset, out IFProperty? Property)
-
-    {
-        Property = null;
-        return PropertyFactory.CreateU16(out Property, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateU16(out Property, Name, Offset, PropertyVisibility.Public);
 
     public bool AddU32Property(string Name, int Offset, out IFProperty? Property)
-
-    {
-        Property = null;
-        return PropertyFactory.CreateU32(out Property, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateU32(out Property, Name, Offset, PropertyVisibility.Public);
 
     public bool AddU64Property(string Name, int Offset, out IFProperty? Property)
-
-    {
-        Property = null;
-        return PropertyFactory.CreateU64(out Property, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateU64(out Property, Name, Offset, PropertyVisibility.Public);
 
     public bool AddF32Property(string Name, int Offset, out IFProperty? Property)
-
-    {
-        Property = null;
-        return PropertyFactory.CreateF32(out Property, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateF32(out Property, Name, Offset, PropertyVisibility.Public);
 
     public bool AddF64Property(string Name, int Offset, out IFProperty? Property)
-
-    {
-        Property = null;
-        return PropertyFactory.CreateF64(out Property, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateF64(out Property, Name, Offset, PropertyVisibility.Public);
 
     public bool AddCBoolProperty(string Name, int Offset, out IFBoolProperty? Property)
-    {
-        Property = null;
-        return PropertyFactory.CreateCBool(out Property, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateCBool(out Property, Name, Offset, PropertyVisibility.Public);
 
     public bool AddBitBoolProperty(string Name, int Offset, int Bit, out IFBoolProperty? Property)
-    {
-        Property = null;
-        return PropertyFactory.CreateBitBool(out Property, Name, Offset, Bit, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateBitBool(out Property, Name, Offset, Bit, PropertyVisibility.Public);
 
     public bool AddStructProperty<TField>(string Name, int Offset, out IFStructProperty? Property)
         where TField : unmanaged
-    {
-        Property = null;
-        return PropertyFactory.CreateStruct<TField>(out Property, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateStruct<TField>(out Property, Name, Offset, PropertyVisibility.Public);
 
     public bool AddStructProperty(string Name, string TypeName, int Offset, out IFStructProperty? Property)
-    {
-        Property = null;
-        return PropertyFactory.CreateStruct(out Property, Name, TypeName, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateStruct(out Property, Name, TypeName, Offset, PropertyVisibility.Public);
 
     public bool AddStructProperty_DataTableSpecial(string Name, string TypeName, int Offset,
         out IFObjectProperty? Property)
-    {
-        Property = null;
-        return PropertyFactory.CreateStructDTSpecial(out Property, Name, TypeName, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateStructDTSpecial(out Property, Name, TypeName, Offset, PropertyVisibility.Public);
 
     public bool AddObjectProperty<TField>(string Name, int Offset, out IFObjectProperty? Property)
         where TField : unmanaged
-    {
-        Property = null;
-        return PropertyFactory.CreateObject<TField>(out Property, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateObject<TField>(out Property, Name, Offset, PropertyVisibility.Public);
 
     public bool AddObjectProperty(string Name, string TypeName, int Offset, out IFObjectProperty? Property)
-    {
-        Property = null;
-        return PropertyFactory.CreateObject(out Property, Name, TypeName, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateObject(out Property, Name, TypeName, Offset, PropertyVisibility.Public);
 
     public bool AddNameProperty(string Name, int Offset, out IFProperty? Property)
-
-    {
-        Property = null;
-        return PropertyFactory.CreateName(out Property, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateName(out Property, Name, Offset, PropertyVisibility.Public);
 
     public bool AddStringProperty(string String, int Offset, out IFProperty? Property)
-
-    {
-        Property = null;
-        return PropertyFactory.CreateString(out Property, String, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateString(out Property, String, Offset, PropertyVisibility.Public);
 
     public bool AddTextProperty(string Text, int Offset, out IFProperty? Property)
+        => PropertyFactory.CreateText(out Property, Text, Offset, PropertyVisibility.Public);
 
-    {
-        Property = null;
-        return PropertyFactory.CreateText(out Property, Text, Offset, PropertyVisibility.Public);
-    }
+    public bool AddArrayProperty(string Name, int Offset, IFProperty Inner, out IFArrayProperty? Property)
+        => PropertyFactory.CreateArray(out Property, Name, Offset, PropertyVisibility.Public, Inner);
 
-    public bool AddArrayProperty(string Name, int Offset, IFProperty Inner,
-        out IFArrayProperty? Property)
-    {
-        Property = null;
-        return PropertyFactory.CreateArray(out Property, Name, Offset, PropertyVisibility.Public, Inner);
-    }
-
-    public bool AddMapProperty(string Name, int Offset,
-        IFProperty Key, IFProperty Value, out IFMapProperty? Property)
-    {
-        Property = null;
-        return PropertyFactory.CreateMap(out Property, Name, Offset, PropertyVisibility.Public, Key, Value);
-    }
+    public bool AddMapProperty(string Name, int Offset, IFProperty Key, IFProperty Value, out IFMapProperty? Property)
+        => PropertyFactory.CreateMap(out Property, Name, Offset, PropertyVisibility.Public, Key, Value);
 
     public bool AddEnumProperty<TField>(string Name, int Offset, out IFEnumProperty? Property)
         where TField : unmanaged
-    {
-        Property = null;
-        return PropertyFactory.CreateEnum<TField>(out Property, Name, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateEnum<TField>(out Property, Name, Offset, PropertyVisibility.Public);
 
     public bool AddEnumProperty(string Name, string TypeName, int Offset, out IFEnumProperty? Property)
-    {
-        Property = null;
-        return PropertyFactory.CreateEnum(out Property, Name, TypeName, Offset, PropertyVisibility.Public);
-    }
+        => PropertyFactory.CreateEnum(out Property, Name, TypeName, Offset, PropertyVisibility.Public);
 
     #endregion
     
@@ -705,165 +538,42 @@ public unsafe class UnrealClasses : IUnrealClasses
     #endregion
 
     #region IUnrealClasses Create Object Types
-
-    private readonly object _createStructLock = new();
-
-    private bool CreateScriptStructInner(string Name, int Size, List<IFPropertyParams> Fields, out IUScriptStruct? Out)
-    {
-        Out = null;
-        lock (_createStructLock)
-        {
-            if (!TypeFactory.CreateStructParam(Name, Size, Fields, out var Param))
-                return false;
-            var pScriptStruct = nint.Zero;
-            ConstructUScriptStructImpl((nint)(&pScriptStruct), Param.Ptr);   
-            Out = Factory.CreateUScriptStruct(pScriptStruct);
-        }
-        // Immediately insert new ScriptStructs into the map so we can add additional properties to it without
-        // waiting for UStruct::Link
-        ScriptStructs.TryAdd(Out.NamePrivate.ToString(), Out);
-        return true;
-    }
+    
+    internal void AddScriptStruct(IUScriptStruct ustruct)
+        => ScriptStructs.TryAdd(ustruct.NamePrivate.ToString(), ustruct);
 
     public bool CreateScriptStruct(string Name, int Size, List<IFPropertyParams> Fields, out IUScriptStruct? Out)
-        => CreateScriptStructInner(Name, Size, Fields, out Out);
+        => UObjectTypeFactory.CreateScriptStruct(Name, Size, Fields, out Out);
 
     public bool CreateScriptStruct(string Name, int Size, Action<IUScriptStruct> PostConstruct, out IUScriptStruct? Out)
-    {
-        if (!CreateScriptStructInner(Name, Size, [], out Out)) return false;
-        PostConstruct(Out!);
-        return true;
-    }
+        => UObjectTypeFactory.CreateScriptStruct(Name, Size, PostConstruct, out Out);
 
-    public bool CreateScriptStruct<TStruct>(string Name, int Size, out IUScriptStruct? Out) where TStruct : unmanaged
-        => throw new NotImplementedException();
+    public bool CreateScriptStruct<TStruct>(string Name, out IUScriptStruct? Out) where TStruct : unmanaged
+        => UObjectTypeFactory.CreateScriptStruct<TStruct>(Name, out Out);
 
-
-    public bool CreateClass(
-        string Name, 
-        int extraSize, 
-        Action<nint> ObjectConstructor,
-        Action<IUClass> ClassConstructor,
-        IUClass SuperClass,
-        IUClass WithinClass,
-        out IUClass? Out
-    )
+    private void SetPrivateStaticClassBodyForTypeFactory()
     {
         if (UObjectTypeFactory.IsUE5()) UObjectTypeFactory._getPrivateStaticClassBody_UE5 ??= GetPrivateStaticClassBodyUE5;
         else UObjectTypeFactory._getPrivateStaticClassBody_UE4 ??= GetPrivateStaticClassBodyUE4;
+    }
+
+    public bool CreateClass(
+        string Name, int extraSize, Action<nint> ObjectConstructor, Action<IUClass> ClassConstructor,
+        IUClass SuperClass, IUClass WithinClass, out IUClass? Out)
+    {
+        SetPrivateStaticClassBodyForTypeFactory();
         return UObjectTypeFactory.CreateClass(Name, extraSize, ObjectConstructor, ClassConstructor, SuperClass, WithinClass, out Out);
     }
 
-    private delegate bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
-
-    private readonly Dictionary<Type, CreateParameter> TypeToFPropertyParam;
-    
-    private delegate bool CreateProperty(IUStruct function, string Name, int Offset, out IFProperty? Out);
-    
-    private readonly Dictionary<Type, CreateProperty> TypeToFPropertyField;
-
-    private bool TryAddParameterToFunction(IUFunction Func, string Name, Type Type, PropertyFuncParam Flags)
+    public bool CreateClass<TObject>(string Name, Action<nint> ObjectConstructor, IUClass SuperClass,
+        IUClass WithinClass, out IUClass? Out) where TObject : unmanaged
     {
-        if (TypeToFPropertyParam.TryGetValue(Type, out var callback))
-        {
-            callback(Func, Name, Flags, out _);
-            return true;
-        }
-        Log.Error($"{nameof(AddBlueprintMethod)} || Could not determine the FProperty type for \"{Name}\" ({Type.FullName})");
-        return false;
+        SetPrivateStaticClassBodyForTypeFactory();
+        return UObjectTypeFactory.CreateClass<TObject>(Name, ObjectConstructor, SuperClass, WithinClass, out Out);
     }
 
     public bool AddBlueprintMethod(string Class, string Name, Delegate Delegate)
-    {
-        // Get Function/target class and create new function object
-        UObjectTypeFactory.SetStepExplicitStatic(_FFrame_StepExplicitProperty.Wrapper);
-        if (!GetClassInfoFromName("UFunction", out var funcClass))
-        {
-            Log.Error($"{nameof(AddBlueprintMethod)} || Could not find class info for UFunction");
-            return false;
-        }
-        if (!GetClassInfoFromName(Class, out var parentClass))
-        {
-            Log.Error($"{nameof(AddBlueprintMethod)} || Could not find class info for {Class}");
-            return false;
-        }
-        var funcObj = Spawning!.SpawnObject(Name, funcClass!, parentClass!);
-        if (funcObj == null)
-        {
-            Log.Error($"{nameof(AddBlueprintMethod)} || Could not create the UFunction instance");
-            return false;
-        }
-        var newFunc = Factory.CreateUFunction(funcObj.Ptr);
-        PropertyFactory.LinkToFunctionList(newFunc, parentClass);
-        // Add parameters
-        foreach (var param in Delegate.Method.GetParameters())
-        {
-            var paramFlags = param.ParameterType.IsByRef ? PropertyFuncParam.RefParam : PropertyFuncParam.None;
-            var paramType = param.ParameterType.IsByRef ? param.ParameterType.GetElementType() : param.ParameterType;
-            if (!TryAddParameterToFunction(newFunc, param.Name, paramType, paramFlags)) 
-                return false;   
-        }
-        if (Delegate.Method.ReturnType != typeof(void)
-            && !TryAddParameterToFunction(newFunc, "ReturnValue", Delegate.Method.ReturnType, PropertyFuncParam.Return))
-            return false;
-        
-        // Setup properties
-        var attrib = Delegate.Method.GetCustomAttribute(typeof(UFunctionAttribute));
-        newFunc.FunctionFlags = EFunctionFlags.FUNC_Final | EFunctionFlags.FUNC_Native | EFunctionFlags.FUNC_Public | EFunctionFlags.FUNC_BlueprintCallable;
-        if (attrib != null)
-        {
-            var Flags = ((UFunctionAttribute)attrib).PropertyFunction;
-            if (Flags.HasFlag(PropertyFunction.Pure)) newFunc.FunctionFlags |= EFunctionFlags.FUNC_BlueprintPure;
-            if (Flags.HasFlag(PropertyFunction.Static)) newFunc.FunctionFlags |= EFunctionFlags.FUNC_Static;
-            if (Flags.HasFlag(PropertyFunction.Virtual)) newFunc.FunctionFlags &= ~EFunctionFlags.FUNC_Final;
-            if (Flags.HasFlag(PropertyFunction.Const)) newFunc.FunctionFlags |= EFunctionFlags.FUNC_Const;
-        }
-        if (newFunc.ChildProperties.Any(x =>
-                Factory.CreateFProperty(x.Ptr).PropertyFlags.HasFlag(EPropertyFlags.CPF_OutParm)))
-            newFunc.FunctionFlags |= EFunctionFlags.FUNC_HasOutParms;
-        if (newFunc.ChildProperties.Any(x =>
-                Factory.CreateFProperty(x.Ptr).ClassPrivate.Name == "StructProperty"))
-            newFunc.FunctionFlags |= EFunctionFlags.FUNC_HasDefaults;
-        newFunc.PropertiesSize = newFunc.GetTotalParameterSize();
-        newFunc.MinAlignment = 1; // this is always 1
-        newFunc.ParamCount = newFunc.ChildProperties.Count();
-        var bHasReturnValue = false;
-        foreach (var (index, field) in newFunc.ChildProperties.Select((x, i) => (i, x)))
-        {
-            var prop = Factory.CreateFProperty(field.Ptr);
-            if (!prop.PropertyFlags.HasFlag(EPropertyFlags.CPF_ReturnParm)) continue;
-            if (bHasReturnValue)
-            {
-                Log.Error($"{nameof(AddBlueprintMethod)} || Cannot have more than one return parameter in your function");
-                return false;
-            }
-
-            if (index != newFunc.ParamCount - 1)
-            {
-                Log.Error($"{nameof(AddBlueprintMethod)} || Return value must be the last parameter");
-                return false;                   
-            }
-            bHasReturnValue = true;
-        }
-        var lastProp = newFunc.ChildProperties.Any() ? Factory.CreateFProperty(newFunc.ChildProperties.Last().Ptr) : null;
-        newFunc.ParamSize = newFunc.GetTotalParameterSize();
-        newFunc.ReturnValueOffset = bHasReturnValue ? lastProp.Offset_Internal : 0xffff;
-        newFunc.FunctionPtr = (nint)(delegate* unmanaged[Stdcall]<nint, nint, nint, void>)(&BaseUObjectTypeFactory.execCSharpFunction);
-        // Bind C# delegate to function
-        var className = parentClass.NamePrivate.ToString();
-        ToolkitBPFunctions.TryAdd(className, []);
-        ToolkitBPFunctions[className][Name] = Delegate;
-        return true;
-    }
-    
-    internal delegate void FFrame_StepExplicitProperty(nint frame, nint result, nint property);
-
-    internal SHFunction<FFrame_StepExplicitProperty> _FFrame_StepExplicitProperty;
-
-    private readonly Dictionary<string, Dictionary<string, Delegate>> ToolkitBPFunctions = [];
-
-    public Delegate? GetToolkitBlueprintFunction(IUClass Class, string Name)
-        => ToolkitBPFunctions.TryGetValue(Class.NamePrivate.ToString(), out var delegates) ? delegates.GetValueOrDefault(Name) : null;
+        => UObjectFunctionFactory.AddBlueprintMethod(Class, Name, Delegate);
 
 #endregion
     
@@ -872,6 +582,10 @@ public unsafe class UnrealClasses : IUnrealClasses
     public bool GetFieldClassGlobal(FName Name, out FieldClassGlobal FieldClass)
         => FieldTypes.TryGetValue(Name.ComparisonIndex.Value, out FieldClass);
     
+    internal readonly Dictionary<string, Dictionary<string, Delegate>> ToolkitBPFunctions = [];
+    
+    public Delegate? GetToolkitBlueprintFunction(IUClass Class, string Name)
+        => ToolkitBPFunctions.TryGetValue(Class.NamePrivate.ToString(), out var delegates) ? delegates.GetValueOrDefault(Name) : null;    
     #endregion
     
     #region ITypeReflection implementation
@@ -981,6 +695,13 @@ public unsafe class UnrealClasses : IUnrealClasses
     private BaseTypeFactory TypeFactory;
     private IPropertyFlagsBuilder FlagsBuilder;
     private BaseUObjectTypeFactory UObjectTypeFactory;
+    private UObjectFunctionFactory UObjectFunctionFactory;
+
+    internal void SetSpawningSingleton(IUnrealSpawning spawning)
+    {
+        Spawning = spawning;
+        UObjectFunctionFactory.Spawning = spawning;
+    }
 
     public UnrealClasses(IUnrealFactory _Factory, IUnrealMemory _Memory, IUnrealObjects _Objects, IReloadedHooks _Hooks, ResolveAddress _Address)
     {
@@ -994,6 +715,9 @@ public unsafe class UnrealClasses : IUnrealClasses
         PropertyFactory = GameConfig.Instance.PropertyFactory(this);
         TypeFactory = GameConfig.Instance.TypeFactory(this);
         UObjectTypeFactory = GameConfig.Instance.UObjectTypeFactory(this, TypeFactory);
+        UObjectTypeFactory._ConstructUScriptStruct = ConstructUScriptStructImpl;
+        UObjectTypeFactory._AddScriptStruct = AddScriptStruct;
+        UObjectFunctionFactory = new(this, Factory, PropertyFactory);
         
         Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, "Link", nameof(UStruct),
             value => UStructLinkOffset = value);
@@ -1009,7 +733,6 @@ public unsafe class UnrealClasses : IUnrealClasses
         _GetStaticStruct = new(GetStaticStructImpl);
         _GetStaticEnum = new(GetStaticEnumImpl);
         _ConstructUScriptStruct = new(ConstructUScriptStructImpl);
-        _FFrame_StepExplicitProperty = new();
 
         // Store the vtable for each DataTable's row type. Since structs don't have default objects like classes, we
         // have to obtain it from the first entry of each DataTable, so at least once instance of a row's type must
@@ -1033,26 +756,6 @@ public unsafe class UnrealClasses : IUnrealClasses
             foreach (var Element in DataTable.Values)
                 *Element.Value->Value = DataTableRowToVTable[RowName];
         };
-
-        TypeToFPropertyParam = new()
-        {
-            { typeof(sbyte), AddI8Parameter },
-            { typeof(short), AddI16Parameter },
-            { typeof(int), AddI32Parameter },
-            { typeof(long), AddI64Parameter },
-            { typeof(byte), AddU8Parameter },
-            { typeof(ushort), AddU16Parameter },
-            { typeof(uint), AddU32Parameter },
-            { typeof(ulong), AddU64Parameter },
-            { typeof(float), AddF32Parameter },
-            { typeof(double), AddF64Parameter },
-            { typeof(bool), AddCBoolParameter },
-            { typeof(FName), AddNameParameter },
-            { typeof(FString), AddStringParameter },
-            { GameConfig.Instance.GetFText(), AddTextParameter },
-        };
-
-        TypeToFPropertyField = [];
     }
 }
 

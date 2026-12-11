@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Text;
 using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
+using TStringView = UE.Toolkit.Core.Types.Unreal.UE5_7_4.TStringView;
 using UE.Toolkit.Interfaces;
 using UE.Toolkit.Reloaded.Common.GameConfigs;
 
@@ -19,6 +20,8 @@ public unsafe class UnrealStrings : IUnrealStrings
     
     private delegate FText* UUserDefinedEnum_GetDisplayNameTextByIndex(UUserDefinedEnum* userEnum, FText* outName, int index);
     private readonly SHFunction<UUserDefinedEnum_GetDisplayNameTextByIndex> _getDispNameTextByIdx = new();
+
+    internal IStaticLoadObjectString ObjectPathBuilder = GameConfig.Instance.CreateStaticLoadObjectPathBuilder();
 
     public bool FTextInspectorGetTableIdAndKey(FText* text, [NotNullWhen(true)]out string? tableId, [NotNullWhen(true)]out string? key)
     {
@@ -57,6 +60,12 @@ public unsafe class UnrealStrings : IUnrealStrings
     public string FTextToString(FText* text) => _FText_ToString.Wrapper(text)->ToString();
 
     public FString* CreateFString(string? content = null) => UnrealStringsStatic.CreateFString(content);
+
+    public nint CreateStringForStaticLoadObject(string? text)
+        => ObjectPathBuilder.CreateStringForStaticLoadObject(text);
+
+    public void FreeStringForStaticLoadObject(nint ptr)
+        => ObjectPathBuilder.FreeStringForStaticLoadObject(ptr);
 }
 
 public static unsafe class UnrealStringsStatic
@@ -73,5 +82,40 @@ public static unsafe class UnrealStringsStatic
         Marshal.Copy(strBytes, 0, (nint)fstring->Data.AllocatorInstance, strBytes.Length);
         
         return fstring;
+    }
+}
+
+public class StaticLoadObjectStringRaw : IStaticLoadObjectString
+{
+    public nint CreateStringForStaticLoadObject(string? text)
+        => text != null ? Marshal.StringToHGlobalUni(text + '\0') : nint.Zero;
+
+    public void FreeStringForStaticLoadObject(nint ptr)
+    {
+        if (ptr != nint.Zero)
+        {
+            Marshal.FreeHGlobal(ptr);
+        }
+    }
+}
+
+public class StaticLoadObjectStringView : IStaticLoadObjectString
+{
+    public unsafe nint CreateStringForStaticLoadObject(string? text)
+    {
+        var ptr = (TStringView*)Marshal.AllocHGlobal(sizeof(TStringView));
+        ptr->DataPtr = text != null ? Marshal.StringToHGlobalUni(text + '\0') : nint.Zero;
+        ptr->Size = text?.Length ?? 0;
+        return (nint)ptr;
+    }
+
+    public unsafe void FreeStringForStaticLoadObject(nint ptr)
+    {
+        var view = ((TStringView*)ptr);
+        if (view->DataPtr != nint.Zero)
+        {
+            Marshal.FreeHGlobal(view->DataPtr);
+        }
+        Marshal.FreeHGlobal(ptr);
     }
 }

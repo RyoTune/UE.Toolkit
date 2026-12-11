@@ -114,3 +114,6 @@ GNatives: # in UObject::CallFunction
   candidates:
     - pattern: 4C 8D 2D ?? ?? ?? ?? 66 90 8B 43 ??
       transform: GetGlobalAddress(result + 3)
+StaticLoadObject:
+  candidates:
+    - pattern: 40 55 56 57 41 54 41 55 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC 58 07 00 00

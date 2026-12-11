@@ -41,4 +41,7 @@ public class UE5_4_4_ClairObscur : IGameConfig
         pTransform->Scale3D = transform.Scale3D;
         return new UE.Toolkit.Core.Types.Unreal.UE5_4_4.Transform(new(pTransform));
     }
+
+    public virtual IStaticLoadObjectString CreateStaticLoadObjectPathBuilder()
+        => new StaticLoadObjectStringRaw();
 }

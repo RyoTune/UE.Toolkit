@@ -1,5 +1,4 @@
-﻿using System.Numerics;
-using UE.Toolkit.Core.Types.Unreal.Factories;
+﻿using UE.Toolkit.Core.Types.Unreal.Factories;
 using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
 using UE.Toolkit.Interfaces;
@@ -14,6 +13,8 @@ public class UnrealSpawning : IUnrealSpawning
     private IUnrealClasses Classes;
     private IUnrealFactory Factory;
     private IUnrealState State;
+    private IUnrealObjects Objects;
+    private IUnrealStrings Strings;
 
     private delegate nint StaticConstructObject_Internal(nint pParams);
 
@@ -21,7 +22,12 @@ public class UnrealSpawning : IUnrealSpawning
 
     private delegate nint UWorld_SpawnActor(nint pSelf, nint pActorClass, nint pTransform, nint spawnParams);
 
-    private SHFunction<UWorld_SpawnActor> _SpawnActor; 
+    private SHFunction<UWorld_SpawnActor> _SpawnActor;
+
+    private delegate nint StaticLoadObject(nint pClass, nint pOuter, nint pName, nint pFilename, int loadFlags,
+        nint pSandbox, byte bAllowObjectReconciliation, nint pInstancingContext);
+
+    private SHFunction<StaticLoadObject> _StaticLoadObject;
     
     public IUObject? SpawnObject<TObject>(string Name, IUObject? Owner) where TObject : unmanaged
         => Classes.GetClassInfoFromClass<TObject>(out var Class) ? SpawnObject(Name, Class, Owner) : null;
@@ -64,13 +70,42 @@ public class UnrealSpawning : IUnrealSpawning
         return result != nint.Zero ? Factory.CreateUObject(result) : null;   
     }
 
-    public UnrealSpawning(IUnrealClasses classes, IUnrealFactory factory, IUnrealState state)
+    public IUObject? LoadObject(string Path)
+    {
+        if (!Classes.GetClassInfoFromName("UObject", out var Class)) return null;
+        var obj = LoadObject(Class, Path, null);
+        if (obj == null) return null;
+        Objects.GUObjectArray.AddToRootSet(obj.InternalIndex);
+        return obj;
+    }
+    
+    public IUObject? LoadObject(string Path, IUObject? Outer)
+        => Classes.GetClassInfoFromName("UObject", out var Class) ? LoadObject(Class, Path, Outer) : null;
+    
+    public IUObject? LoadObject<TObject>(string Path, IUObject? Outer) where TObject : unmanaged
+        => Classes.GetClassInfoFromClass<TObject>(out var Class) ? LoadObject(Class, Path, Outer) : null;
+
+    public IUObject? LoadObject(IUClass Class, string Path, IUObject? Outer)
+    {
+        var pPath = Strings.CreateStringForStaticLoadObject(Path);
+        var pFilePath = Strings.CreateStringForStaticLoadObject();
+        var result = _StaticLoadObject.Wrapper(Class.Ptr, Outer?.Ptr ?? nint.Zero, pPath, pFilePath, 0, 
+            nint.Zero, 1, nint.Zero);
+        Strings.FreeStringForStaticLoadObject(pPath);
+        return result != nint.Zero ? Factory.CreateUObject(result) : null;
+    }
+
+    public UnrealSpawning(IUnrealClasses classes, IUnrealFactory factory, IUnrealState state,
+        IUnrealObjects objects, IUnrealStrings strings)
     {
         Classes = classes;
         Factory = factory;
         State = state;
+        Objects = objects;
+        Strings = strings;
 
         _SpawnActor = new();
         _StaticConstructObjectInternal = new();
+        _StaticLoadObject = new();
     }
 }

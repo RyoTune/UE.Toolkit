@@ -1,8 +1,5 @@
-﻿using System.Reflection;
-using System.Runtime.CompilerServices;
+﻿using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using UE.Toolkit.Core.Types.Interfaces;
-using UE.Toolkit.Core.Types.Unreal.Common.FunctionParam;
 using UE.Toolkit.Core.Types.Unreal.Factories;
 using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
@@ -16,6 +13,72 @@ namespace UE.Toolkit.Reloaded.Reflection;
 
 public abstract unsafe class BaseUObjectTypeFactory
 {
+    protected IUnrealFactory Factory { get; }
+    protected IUnrealMemory Memory { get; }
+    protected IUnrealClasses Classes { get; }
+    protected BaseTypeFactory TypeFactory { get; }
+    
+    #region Create FStruct type
+
+    internal UnrealClasses.ConstructUScriptStruct _ConstructUScriptStruct;
+    internal Action<IUScriptStruct> _AddScriptStruct;
+    
+    private readonly object _createStructLock = new();
+    
+    private bool CreateScriptStructInner(string Name, int Size, List<IFPropertyParams> Fields, out IUScriptStruct? Out)
+    {
+        Out = null;
+        lock (_createStructLock)
+        {
+            if (!TypeFactory.CreateStructParam(Name, Size, Fields, out var Param))
+                return false;
+            var pScriptStruct = nint.Zero;
+            _ConstructUScriptStruct((nint)(&pScriptStruct), Param!.Ptr);
+            Out = Factory.CreateUScriptStruct(pScriptStruct);
+        }
+        // Immediately insert new ScriptStructs into the map so we can add additional properties to it without
+        // waiting for UStruct::Link
+        _AddScriptStruct(Out);
+        return true;
+    }
+
+    public bool CreateScriptStruct(string Name, int Size, List<IFPropertyParams> Fields, out IUScriptStruct? Out)
+        => CreateScriptStructInner(Name, Size, Fields, out Out);
+
+    public bool CreateScriptStruct(string Name, int Size, Action<IUScriptStruct> PostConstruct, out IUScriptStruct? Out)
+    {
+        if (!CreateScriptStructInner(Name, Size, [], out Out)) return false;
+        PostConstruct(Out!);
+        return true;
+    }
+    
+    private bool TryAddParameterToStruct(string ClassName, string Name, int Offset, Type Type)
+    {
+        if (TypeToFPropertyField.TryGetValue(Type, out var callback))
+        {
+            callback(ClassName, Name, Offset, out _);
+            return true;
+        }
+        Log.Error($"{nameof(TryAddParameterToStruct)} || Could not determine the FProperty type for \"{Name}\" ({Type.FullName})");
+        return false;
+    }
+
+    public bool CreateScriptStruct<TStruct>(string Name, out IUScriptStruct? Out) where TStruct : unmanaged
+    {
+        if (!CreateScriptStructInner(Name, sizeof(TStruct), [], out Out)) return false;
+        var structType = typeof(TStruct);
+        var fields = structType.GetFields();
+        foreach (var field in fields)
+        {
+            if (!TryAddParameterToStruct("F" + Out!.NamePrivate, field.Name, 
+                    (int)Marshal.OffsetOf(structType, field.Name), field.FieldType))
+                return false;
+        }
+        return true;
+    }
+    
+    #endregion
+    #region Create UObject type
     
     protected delegate void ConstructUClass(nint ppClass, nint pClassParams);
 
@@ -25,11 +88,6 @@ public abstract unsafe class BaseUObjectTypeFactory
 
     private SHFunction<ProcessNewlyLoadedUObjects> _ProcessNewlyLoadedUObjects;
     
-    protected IUnrealFactory Factory { get; }
-    protected IUnrealMemory Memory { get; }
-    protected IUnrealClasses Classes { get; }
-    protected BaseTypeFactory TypeFactory { get; }
-    
     protected static IUClass _superClass;
     protected static IUClass _withinClass;
     protected static Action<nint> _constructor;
@@ -38,15 +96,11 @@ public abstract unsafe class BaseUObjectTypeFactory
     internal static UClass** _pZConstructClass;
 
     protected static IUnrealFactory? _factory_Static;
-    protected static IUnrealClasses? _classes_Static;
     protected static IFClassParams? _classParams;
     private static ConstructUClass? _ConstructUClass_Static;
     
     internal UnrealClasses.GetPrivateStaticClassBody_UE4? _getPrivateStaticClassBody_UE4;
     internal UnrealClasses.GetPrivateStaticClassBody_UE5? _getPrivateStaticClassBody_UE5;
-    
-    internal static Dictionary<Type, Func<nint, object>>? CopyToCSharpParam;
-    internal static Dictionary<Type, Action<nint, object>>? TypeToFuncParam;
 
     protected void SetConstructUClass_Static()
     {
@@ -86,180 +140,18 @@ public abstract unsafe class BaseUObjectTypeFactory
         return (nint)(*_pZConstructClass);
     }
     
-    protected readonly object _createClassLock = new();
-
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    internal static void execCSharpFunction(nint pObject, nint pFrame, nint returnValue)
-    {
-        var Object = _factory_Static!.CreateUObject(pObject);
-        var Frame = _factory_Static!.CreateFFrame(pFrame);
-        var ufunction = Frame.CurrentNativeFunction;
-        if (ufunction == null)
-        {
-            Log.Error($"{nameof(execCSharpFunction)} || FFrame->CurrentNativeFunction must be non-null for Toolkit blueprint methods!");
-            return;
-        }
-        var funcName = ufunction.NamePrivate.ToString();
-        var callback = _classes_Static!.GetToolkitBlueprintFunction(Object.ClassPrivate, funcName);
-        if (callback == null)
-        {
-            Log.Error($"{nameof(execCSharpFunction)} || Could not find the C# function for \"{funcName}\"");
-            return;
-        }
-        var scratch = Marshal.AllocHGlobal(ufunction.ParamSize);
-        var invokeParams = new object[ufunction.HasReturnValue() ? ufunction.ParamCount - 1 : ufunction.ParamCount];
-        var funcParams = callback.Method.GetParameters();
-        var paramTypes = funcParams.Select(
-            x => x.ParameterType.IsByRef ? x.ParameterType.GetElementType()! : x.ParameterType)
-            .ToArray();
-        var outParmOffset = Enumerable.Repeat(-1, invokeParams.Length).ToArray();
-        var outParmAddr = Enumerable.Repeat(nint.Zero, invokeParams.Length).ToArray();
-        IFProperty? returnProp = null;
-        foreach (var (index, field) in ufunction.ChildProperties.Select((x, i) => (i, x)))
-        {
-            var prop = _factory_Static!.CreateFProperty(field.Ptr);
-            if (prop.PropertyFlags.HasFlag(EPropertyFlags.CPF_ReturnParm))
-            {
-                returnProp = prop;
-                break;
-            }
-            var ptr = scratch + prop.Offset_Internal;
-            if (prop.PropertyFlags.HasFlag(EPropertyFlags.CPF_OutParm))
-            {
-                outParmOffset[index] = prop.Offset_Internal;
-                Frame.MostRecentPropertyAddress = nint.Zero;
-            }
-            if (Frame.Code == nint.Zero)
-            {
-                var currField = Frame.PropertyChainForCompiledIn;
-                Frame.PropertyChainForCompiledIn = currField!.Next;
-                FFrame_StepExplicit_Static!(pFrame, ptr, currField.Ptr);
-            }
-            else FFrame_Step(pFrame, pObject, ptr);
-            
-            if (prop.PropertyFlags.HasFlag(EPropertyFlags.CPF_OutParm))
-                outParmAddr[index] = Frame.MostRecentPropertyAddress;
-            
-            if (!CopyToCSharpParam!.TryGetValue(paramTypes[index], out var cb))
-            {
-                Log.Error($"{nameof(execCSharpFunction)} || No copy to parameter method for \"{paramTypes[index].FullName}\" is available");
-                Marshal.FreeHGlobal(scratch);
-                return;
-            }
-            invokeParams[index] = cb(ptr);
-        }
-        if (Frame.Code != nint.Zero) Frame.Code++;
-        var result = callback.DynamicInvoke(invokeParams);
-        
-        // Copy by-reference parameters
-        for (var i = 0; i < invokeParams.Length; i++)
-        {
-            if (outParmOffset[i] != -1)
-            {
-                if (TypeToFuncParam!.TryGetValue(paramTypes[i], out var cb3))
-                {
-                    cb3(outParmAddr[i], invokeParams[i]);
-                }
-                else
-                {
-                    Log.Error($"{nameof(execCSharpFunction)} || No copy to out parameter value type \"{paramTypes[i].FullName}\" is available");
-                    Marshal.FreeHGlobal(scratch);
-                    return;
-                }
-            }
-        }
-        
-        // Return value
-        if (returnProp == null)
-        {
-            Marshal.FreeHGlobal(scratch);
-            return;
-        }
-        if (TypeToFuncParam!.TryGetValue(callback.Method.ReturnType, out var cb2)) cb2(returnValue, result!);
-        else Log.Error($"{nameof(execCSharpFunction)} || No copy to return value type \"{callback.Method.ReturnType.FullName}\" is available");
-        Marshal.FreeHGlobal(scratch);
-    }
+    private readonly object _createClassLock = new();
     
-    // [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static void FFrame_Step(nint pFrame, nint pObject, nint returnValue)
-    {
-        var Frame = _factory_Static!.CreateFFrame(pFrame);
-        var opcode = Frame.Code;
-        Frame.Code++;
-        ((delegate* unmanaged[Stdcall]<nint, nint, nint, void>)((nint*)GNatives)[opcode])(pFrame, pObject, returnValue);
-    }
-    
-    private static UnrealClasses.FFrame_StepExplicitProperty? FFrame_StepExplicit_Static;
-
-    internal void SetStepExplicitStatic(UnrealClasses.FFrame_StepExplicitProperty func)
-        => FFrame_StepExplicit_Static ??= func;
-    
-    private static nint GNatives;
-
-    protected BaseUObjectTypeFactory(IUnrealFactory factory, IUnrealMemory memory, IUnrealClasses classes, BaseTypeFactory typeFactory)
-    {
-        Factory = factory;
-        Memory = memory;
-        Classes = classes;
-        TypeFactory = typeFactory;
-
-        _factory_Static = Factory;
-        _classes_Static = Classes;
-        
-        _ConstructUClass = new();
-        _ProcessNewlyLoadedUObjects = new();
-        
-        Project.Scans.AddScan("GNatives", x => GNatives = x);
-        
-        CopyToCSharpParam = new()
-        {
-            { typeof(sbyte), x => *(sbyte*)x },
-            { typeof(short), x => *(short*)x },
-            { typeof(int), x => *(int*)x },
-            { typeof(long), x => *(long*)x },
-            { typeof(byte), x => *(byte*)x },
-            { typeof(ushort), x => *(ushort*)x },
-            { typeof(uint), x => *(uint*)x },
-            { typeof(ulong), x => *(ulong*)x },
-            { typeof(float), x => *(float*)x },
-            { typeof(double), x => *(double*)x },
-            { typeof(bool), x => *(bool*)x },
-            { typeof(FName), x => *(FName*)x },
-            { typeof(FString), x => *(FString*)x },
-            { GameConfig.Instance.GetFText(), x => *(nint*)x },
-        };
-
-        TypeToFuncParam = new()
-        {
-            { typeof(sbyte), (ret, val) => *(byte*)ret = (byte)val },
-            { typeof(short), (ret, val) => *(short*)ret = (short)val },
-            { typeof(int), (ret, val) => *(int*)ret = (int)val },
-            { typeof(long), (ret, val) => *(long*)ret = (long)val },
-            { typeof(byte), (ret, val) => *(byte*)ret = (byte)val },
-            { typeof(ushort), (ret, val) => *(ushort*)ret = (ushort)val },
-            { typeof(uint), (ret, val) => *(uint*)ret = (uint)val },
-            { typeof(ulong), (ret, val) => *(ulong*)ret = (ulong)val },
-            { typeof(float), (ret, val) => *(float*)ret = (float)val },
-            { typeof(double), (ret, val) => *(double*)ret = (double)val },
-            { typeof(bool), (ret, val) => *(bool*)ret = (bool)val },
-        };
-    }
-
-    public bool CreateClass(
-        string Name,
-        int extraSize,
-        Action<nint> ObjectConstructor,
-        Action<IUClass> ClassConstructor,
-        IUClass SuperClass,
-        IUClass WithinClass,
-        out IUClass? Out)
+    public bool CreateClass(string Name, int extraSize, Action<nint> ObjectConstructor, 
+        Action<IUClass> ClassConstructor, IUClass SuperClass, IUClass WithinClass, out IUClass? Out)
     {
         Out = null;
         lock (_createClassLock)
         {
             var packageName = Marshal.StringToHGlobalUni(Classes.GetPackageNameToUObjectKey());
             var className = Marshal.StringToHGlobalUni(Name);
-            var classNameWithPrefix = Marshal.StringToHGlobalUni("U" + Name);
+            var bIsActor = SuperClass.IsA("Actor");
+            var classNameWithPrefix = Marshal.StringToHGlobalUni((bIsActor ? "A" : "U") + Name);
             _pStaticClass = (UClass**)Marshal.AllocHGlobal(sizeof(nint));
             _pZConstructClass = (UClass**)Marshal.AllocHGlobal(sizeof(nint));
             *_pZConstructClass = null;
@@ -269,12 +161,12 @@ public abstract unsafe class BaseUObjectTypeFactory
             GetPrivateStaticClass(packageName, className, extraSize, SuperClass);
             if ((nint)(*_pStaticClass) == nint.Zero)
             {
-                Log.Error($"{nameof(CreateClass)} || GetPrivateStaticClassBody failed!");
+                Log.Error($"{nameof(CreateClass)} || \"{Name}\" || GetPrivateStaticClassBody failed!");
                 return false;
             }
             if (!TypeFactory.CreateClassParam(Name, extraSize, out _classParams))
             {
-                Log.Error($"{nameof(CreateClass)} || Could not construct class param!");
+                Log.Error($"{nameof(CreateClass)} || \"{Name}\" || Could not construct class param!");
                 return false;
             }
             SetConstructUClass_Static();
@@ -285,6 +177,38 @@ public abstract unsafe class BaseUObjectTypeFactory
             return true;
         }
     }
+    
+    public bool CreateClass<TObject>(string Name, Action<nint> ObjectConstructor, IUClass SuperClass,
+        IUClass WithinClass, out IUClass? Out) where TObject : unmanaged
+    {
+        Out = null;
+        if (Marshal.SizeOf<TObject>() < SuperClass.PropertiesSize)
+        {
+            Log.Error($"{nameof(CreateClass)} || \"{Name}\" || Class is smaller than super class");
+            return false;
+        }
+        var extraSize = Marshal.SizeOf<TObject>() - SuperClass.PropertiesSize;
+        var postConstructFailed = false;
+        var funcResult = CreateClass(
+            Name, extraSize, ObjectConstructor,
+            x =>
+            {
+                var bIsActor = SuperClass.IsA("Actor");
+                var structType = typeof(TObject);
+                var fields = structType.GetFields();
+                foreach (var field in fields)
+                {
+                    if (!TryAddParameterToStruct((bIsActor ? "A" : "U") + x.NamePrivate, field.Name,
+                            (int)Marshal.OffsetOf(structType, field.Name), field.FieldType))
+                    {
+                        postConstructFailed = true;
+                        return;
+                    }
+                }
+            }, SuperClass, WithinClass, out Out);
+        return funcResult && !postConstructFailed;
+    }
+    #endregion
 
     protected abstract void GetPrivateStaticClass(
         nint packageName, 
@@ -294,6 +218,69 @@ public abstract unsafe class BaseUObjectTypeFactory
     protected abstract void RegisterCppClass(nint packageName, nint className);
 
     public virtual bool IsUE5() => true;
+    
+    private delegate bool CreateProperty(string Class, string Name, int Offset, out IFProperty? Out);
+
+    private bool AddCBoolParameterBase(string Class, string Name, int Offset, out IFProperty? Out)
+    {
+        var result = Classes.AddCBoolProperty(Class, Name, Offset, out var OutBase);
+        Out = OutBase;
+        return result;
+    }
+    
+    private bool AddNameParameterBase(string Class, string Name, int Offset, out IFProperty? Out)
+    {
+        var result = Classes.AddNameProperty(Class, Name, Offset, out var OutBase);
+        Out = OutBase;
+        return result;
+    }
+    
+    private bool AddStringParameterBase(string Class, string String, int Offset, out IFProperty? Out)
+    {
+        var result = Classes.AddStringProperty(Class, String, Offset, out var OutBase);
+        Out = OutBase;
+        return result;
+    }
+    
+    private bool AddTextParameterBase(string Class, string Text, int Offset, out IFProperty? Out)
+    {
+        var result = Classes.AddTextProperty(Class, Text, Offset, out var OutBase);
+        Out = OutBase;
+        return result;
+    }
+    
+    private readonly Dictionary<Type, CreateProperty> TypeToFPropertyField;
+
+    protected BaseUObjectTypeFactory(IUnrealFactory factory, IUnrealMemory memory, IUnrealClasses classes, BaseTypeFactory typeFactory)
+    {
+        Factory = factory;
+        Memory = memory;
+        Classes = classes;
+        TypeFactory = typeFactory;
+
+        _factory_Static = Factory;
+        
+        _ConstructUClass = new();
+        _ProcessNewlyLoadedUObjects = new();
+        
+        TypeToFPropertyField = new()
+        {
+            { typeof(sbyte), Classes.AddI8Property },
+            { typeof(short), Classes.AddI16Property },
+            { typeof(int), Classes.AddI32Property },
+            { typeof(long), Classes.AddI64Property },
+            { typeof(byte), Classes.AddU8Property },
+            { typeof(ushort), Classes.AddU16Property },
+            { typeof(uint), Classes.AddU32Property },
+            { typeof(ulong), Classes.AddU64Property },
+            { typeof(float), Classes.AddF32Property },
+            { typeof(double), Classes.AddF64Property },
+            { typeof(bool), AddCBoolParameterBase },
+            { typeof(FName), AddNameParameterBase },
+            { typeof(FString), AddStringParameterBase },
+            { GameConfig.Instance.GetFText(), AddTextParameterBase },
+        };
+    }
 }
 
 public unsafe class UObjectTypeFactory_UE4 : BaseUObjectTypeFactory
