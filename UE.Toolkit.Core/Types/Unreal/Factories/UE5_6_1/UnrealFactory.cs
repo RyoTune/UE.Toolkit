@@ -6,6 +6,7 @@ using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
 using UStruct = UE.Toolkit.Core.Types.Unreal.UE5_6_1.UStruct;
 using UScriptStruct = UE.Toolkit.Core.Types.Unreal.UE5_6_1.UScriptStruct;
 using UEngine = UE.Toolkit.Core.Types.Unreal.UE5_6_1.UEngine;
+using UPackage = UE.Toolkit.Core.Types.Unreal.UE5_5_4.UPackage;
 
 namespace UE.Toolkit.Core.Types.Unreal.Factories.UE5_6_1;
 
@@ -65,6 +66,7 @@ public class UnrealFactory : BaseUnrealFactory
     public override IUStruct CreateUStruct(nint ptr) => new UStruct_UE5_6_1(ptr, this, Memory);
     public override IUUserDefinedEnum CreateUUserDefinedEnum(nint ptr) => new UUserDefinedEnum_UE5_4_4(ptr, this, Memory);
     public override IUFunction CreateUFunction(nint ptr) => new UFunction_UE5_6_1(ptr, this, Memory);
+    public override IUPackage CreateUPackage(nint ptr) => new UPackage_UE5_6_1(ptr, this, Memory);
     public override IICppStructOps CreateICppStructOps(IntPtr ptr) => new ICppStructOps_UE5_4_4(ptr, Memory);
     public override IFFieldClass CreateFFieldClass(nint ptr) => new FFieldClass_UE5_4_4(ptr, this);
     public override IFField CreateFField(nint ptr) => new FField_UE5_4_4(ptr, this);
@@ -106,7 +108,9 @@ public unsafe class UStruct_UE5_6_1(nint ptr, IUnrealFactory factory, IUnrealMem
         get => _self->MinAlignment;
         set => _self->MinAlignment = (short)value;
     }
-    public TArray<byte> Script { get; } = new();
+    public TArray<byte> Script => _self->Script;
+
+    public Ptr<TArray<byte>> pScript => new(&_self->Script);
 
     public IEnumerable<IFProperty> PropertyLink
         => new IFPropertyEnumerable(_factory.CreateFProperty((nint)_self->PropertyLink), PropertyType.PropertyLink,
@@ -209,6 +213,26 @@ public unsafe class UFunction_UE5_6_1(nint ptr, IUnrealFactory factory, IUnrealM
         get => (nint)_self->Func;
         set => _self->Func = (void*)value;
     }
+}
+
+public unsafe class UPackage_UE5_6_1(nint ptr, IUnrealFactory factory, IUnrealMemoryInternal memory)
+    : UObject_UE5_4_4(ptr, factory, memory), IUPackage
+{
+    private readonly UPackage* _self = (UPackage*)ptr;
+    
+    public FGuid Guid => new();
+    
+    public FName FileName => new();
+    
+    public EPackageFlags PackageFlags
+    {
+        get => _self->PackageFlagsPrivate;
+        set => _self->PackageFlagsPrivate = value;
+    }
+    
+    public ulong PackageId => _self->PackageId;
+
+    public ulong FileSize => _self->AdditionalInfo->FileSize;
 }
 
 public unsafe class FWorldContextEnumerator(UEngine_UE5_6_1 owner, IUnrealFactory factory) 

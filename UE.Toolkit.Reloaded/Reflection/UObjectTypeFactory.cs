@@ -17,6 +17,7 @@ public abstract unsafe class BaseUObjectTypeFactory
     protected IUnrealMemory Memory { get; }
     protected IUnrealClasses Classes { get; }
     protected BaseTypeFactory TypeFactory { get; }
+    internal IUnrealSpawning? Spawning { get; set; }
     
     #region Create FStruct type
 
@@ -142,13 +143,13 @@ public abstract unsafe class BaseUObjectTypeFactory
     
     private readonly object _createClassLock = new();
     
-    public bool CreateClass(string Name, int extraSize, Action<nint> ObjectConstructor, 
+    public bool CreateClass(string Package, string Name, int extraSize, Action<nint> ObjectConstructor, 
         Action<IUClass> ClassConstructor, IUClass SuperClass, IUClass WithinClass, out IUClass? Out)
     {
         Out = null;
         lock (_createClassLock)
         {
-            var packageName = Marshal.StringToHGlobalUni(Classes.GetPackageNameToUObjectKey());
+            var packageName = Marshal.StringToHGlobalUni(Package);
             var className = Marshal.StringToHGlobalUni(Name);
             var bIsActor = SuperClass.IsA("Actor");
             var classNameWithPrefix = Marshal.StringToHGlobalUni((bIsActor ? "A" : "U") + Name);
@@ -178,7 +179,7 @@ public abstract unsafe class BaseUObjectTypeFactory
         }
     }
     
-    public bool CreateClass<TObject>(string Name, Action<nint> ObjectConstructor, IUClass SuperClass,
+    public bool CreateClass<TObject>(string Package, string Name, Action<nint> ObjectConstructor, IUClass SuperClass,
         IUClass WithinClass, out IUClass? Out) where TObject : unmanaged
     {
         Out = null;
@@ -190,7 +191,7 @@ public abstract unsafe class BaseUObjectTypeFactory
         var extraSize = Marshal.SizeOf<TObject>() - SuperClass.PropertiesSize;
         var postConstructFailed = false;
         var funcResult = CreateClass(
-            Name, extraSize, ObjectConstructor,
+            Package, Name, extraSize, ObjectConstructor,
             x =>
             {
                 var bIsActor = SuperClass.IsA("Actor");
@@ -208,6 +209,44 @@ public abstract unsafe class BaseUObjectTypeFactory
             }, SuperClass, WithinClass, out Out);
         return funcResult && !postConstructFailed;
     }
+    #endregion
+    
+    #region Create UPackage
+
+    // private delegate void ConstructUPackage(nint ppClass, nint pPackageParams);
+
+    // private SHFunction<ConstructUPackage> _ConstructUPackage;
+
+    public bool CreatePackage(string Name, out IUPackage? Package)
+    {
+        Package = null;
+        if (!Classes.GetClassInfoFromName("UPackage", out var upackage))
+        {
+            Log.Error($"{nameof(CreatePackage)} || UPackage type is not registered");
+            return false;
+        }
+        var newObj = Spawning!.SpawnObject(Name, upackage!, null);
+        if (newObj == null) return false;
+        Package = Factory.CreateUPackage(newObj.Ptr);
+        Package.PackageFlags |= EPackageFlags.PKG_CompiledIn;
+        return true;
+        /*
+        FPackageParams Params;
+        Params.NameUTF8 = Marshal.StringToHGlobalAnsi(Name);
+        Params.SingletonFuncArray = nint.Zero;
+        Params.NumSingletons = 0;
+        Params.PackageFlags = 0x10;
+        Params.BodyCRC = 0;
+        Params.DeclarationsCRC = 0;
+        var ppPackage = Marshal.AllocHGlobal(sizeof(nint));
+        _ConstructUPackage.Wrapper(ppPackage, (nint)(&Params));
+        var pPackage = *(nint*)ppPackage;
+        Package = pPackage != nint.Zero ? Factory.CreateUPackage(pPackage) : null;
+        Marshal.FreeHGlobal(Params.NameUTF8);
+        return Package != null;
+        */
+    }
+    
     #endregion
 
     protected abstract void GetPrivateStaticClass(
@@ -262,6 +301,7 @@ public abstract unsafe class BaseUObjectTypeFactory
         
         _ConstructUClass = new();
         _ProcessNewlyLoadedUObjects = new();
+        // _ConstructUPackage = new();
         
         TypeToFPropertyField = new()
         {

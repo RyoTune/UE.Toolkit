@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using UE.Toolkit.Core.Common;
 using UE.Toolkit.Core.Types.Interfaces;
@@ -45,6 +44,7 @@ using UField = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UField;
 using UFunction = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UFunction;
 using UGameInstance = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UGameInstance;
 using UObjectBase = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UObjectBase;
+using UPackage = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UPackage;
 using UScriptStruct = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UScriptStruct;
 using UStruct = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UStruct;
 using UUserDefinedEnum = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UUserDefinedEnum;
@@ -131,6 +131,8 @@ public class UnrealFactory : BaseUnrealFactory
     public override IUUserDefinedEnum CreateUUserDefinedEnum(nint ptr) => new UUserDefinedEnumUE4_27_2(ptr, this, Memory);
     
     public override IUFunction CreateUFunction(nint ptr) => new UFunctionUE4_27_2(ptr, this, Memory);
+    
+    public override IUPackage CreateUPackage(nint ptr) => new UPackageUE4_27_2(ptr, this, Memory);
 
     public override IICppStructOps CreateICppStructOps(IntPtr ptr) => new ICppStructOpsUE4_27_2(ptr, Memory);
 
@@ -414,7 +416,10 @@ public unsafe class UStructUE4_27_2(nint ptr, IUnrealFactory factory, IUnrealMem
         get => _self->min_alignment;
         set => _self->min_alignment = value;
     }
-    public UE.Toolkit.Core.Types.Unreal.UE5_4_4.TArray<byte> Script { get; } = new();
+
+    public TArray<byte> Script => _self->Script;
+
+    public Ptr<TArray<byte>> pScript => new(&_self->Script);
 
     public IEnumerable<IFProperty> PropertyLink
         => new IFPropertyEnumerable(_factory.CreateFProperty((nint)_self->prop_link), PropertyType.PropertyLink,
@@ -506,7 +511,11 @@ public unsafe class UObjectUE4_27_2(nint ptr, IUnrealFactory factory, IUnrealMem
 {
     public override nint VTable => _self->_vtable;
 
-    public override EObjectFlags ObjectFlags => _self->ObjectFlags;
+    public override EObjectFlags ObjectFlags
+    {
+        get => _self->ObjectFlags;
+        set => _self->ObjectFlags = value;
+    }
 
     public override int InternalIndex => (int)_self->InternalIndex;
 
@@ -605,6 +614,26 @@ public unsafe class UFunctionUE4_27_2(nint ptr, IUnrealFactory factory, IUnrealM
         get => _self->exec_func_ptr;
         set => _self->exec_func_ptr = value;
     }
+}
+
+public unsafe class UPackageUE4_27_2(nint ptr, IUnrealFactory factory, IUnrealMemoryInternal memory)
+    : UObjectUE4_27_2(ptr, factory, memory), IUPackage
+{
+    private readonly UPackage* _self = (UPackage*)ptr;
+
+    public EPackageFlags PackageFlags
+    {
+        get => _self->PackageFlagsPrivate;
+        set => _self->PackageFlagsPrivate = value;
+    }
+
+    public FGuid Guid => _self->Guid;
+
+    public ulong PackageId => _self->PackageId;
+
+    public FName FileName => _self->FileName;
+
+    public ulong FileSize => _self->FileSize;
 }
 
 public unsafe class ICppStructOpsUE4_27_2(nint ptr, IUnrealMemoryInternal memory) : IICppStructOps

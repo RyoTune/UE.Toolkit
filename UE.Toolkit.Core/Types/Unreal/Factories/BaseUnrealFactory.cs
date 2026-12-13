@@ -98,7 +98,7 @@ public abstract class BaseUnrealFactory : IUnrealFactory
     public abstract IUField CreateUField(nint ptr);
     public abstract IUStruct CreateUStruct(nint ptr);
     public abstract IUUserDefinedEnum CreateUUserDefinedEnum(nint ptr);
-    // public abstract IUPackage CreateUPackage(nint ptr);
+    public abstract IUPackage CreateUPackage(nint ptr);
     public abstract IUFunction CreateUFunction(nint ptr);
     public abstract IICppStructOps CreateICppStructOps(IntPtr ptr);
     

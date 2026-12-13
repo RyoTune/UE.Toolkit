@@ -1225,11 +1225,12 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     #endregion
     
     #region New Class Construction
-
+    
     /// <summary>
     /// Create a new UE class definition at runtime which can be used by Blueprints. This can be used to reimplement
     /// the structure and methods for a C++ UObject in your Unreal project that is not in the game.
     /// </summary>
+    /// <param name="Package">Package path.</param>
     /// <param name="Name">Name of the new class.</param>
     /// <param name="ExtraSize">Number of bytes to extend the class by relative to it's super class.</param>
     /// <param name="ObjectConstructor">Constructor used to initialize a class instance.
@@ -1241,7 +1242,8 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Out">New class.</param>
     /// <returns>True if the class was created successfully</returns>
     public bool CreateClass(
-        string Name, 
+        string? Package,
+        string Name,
         int ExtraSize, 
         Action<nint> ObjectConstructor,
         Action<IUClass> ClassConstructor,
@@ -1262,7 +1264,7 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Out">New class.</param>
     /// <typeparam name="TObject">Class definition to construct</typeparam>
     /// <returns>True if the class was created successfully</returns>
-    public bool CreateClass<TObject>(string Name, Action<nint> ObjectConstructor, IUClass SuperClass, 
+    public bool CreateClass<TObject>(string? Package, string Name, Action<nint> ObjectConstructor, IUClass SuperClass, 
         IUClass WithinClass, out IUClass? Out) where TObject : unmanaged;
 
     /// <summary>
@@ -1276,13 +1278,12 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Out">New class.</param>
     /// <typeparam name="TObject">Class definition to construct</typeparam>
     /// <returns>True if the class was created successfully</returns>
-    public bool CreateClass<TObject>(Action<nint> ObjectConstructor, IUClass SuperClass, IUClass WithinClass,
-        out IUClass? Out)
-        where TObject : unmanaged
+    public bool CreateClass<TObject>(string? Package, Action<nint>? ObjectConstructor, IUClass SuperClass,
+        IUClass WithinClass, out IUClass? Out) where TObject : unmanaged
     {
         var typeName = typeof(TObject).Name;
         var name = typeName.StartsWith('U') || typeName.StartsWith('A') ? typeName[1..] : typeName;
-        return CreateClass<TObject>(name, ObjectConstructor, SuperClass, WithinClass, out Out);   
+        return CreateClass<TObject>(Package, name, ObjectConstructor, SuperClass, WithinClass, out Out);   
     }
 
     /// <summary>
@@ -1327,6 +1328,12 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     public bool AddBlueprintMethod(string Class, Delegate Delegate)
         => AddBlueprintMethod(Class, Delegate.Method.Name, Delegate);
 
+    /// <summary>
+    /// Registers the blueprint methods so that when a blueprint is deserializing, it knows where to look to find a
+    /// function added through toolkit.
+    /// </summary>
+    public void RegisterBlueprintMethods();
+
     #endregion
 
     /// <summary>
@@ -1334,4 +1341,12 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// </summary>
     /// <returns>The UPackage name</returns>
     public string? GetPackageNameToUObjectKey();
+
+    /// <summary>
+    /// Create a new UE package.
+    /// </summary>
+    /// <param name="Name">Name of the package</param>
+    /// <param name="Out">New package</param>
+    /// <returns>True if the package was crated successfully</returns>
+    public bool CreatePackage(string Name, out IUPackage? Package);
 }

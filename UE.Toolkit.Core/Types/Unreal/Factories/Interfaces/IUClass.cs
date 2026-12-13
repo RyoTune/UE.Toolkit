@@ -23,6 +23,19 @@ public interface IUClass : IUStruct
 
     IEnumerable<IUFunction> GetFunctions();
 
+    IEnumerable<IUFunction> GetFunctions(bool bIsRecursive)
+    {
+        var currentClass = this;
+        List<IUFunction> functions = [];
+        while (currentClass != null)
+        {
+            functions.AddRange(currentClass.GetFunctions());
+            currentClass = currentClass.GetSuperClass();
+            if (!bIsRecursive) break;
+        }
+        return functions;
+    }
+
     IUObject? ClassDefaultObject { get; }
 
     nint Constructor { get; }

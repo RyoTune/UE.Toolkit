@@ -8,7 +8,7 @@ public interface IUObject : IPtr
 {
     nint VTable { get; }
     
-    EObjectFlags ObjectFlags { get; }
+    EObjectFlags ObjectFlags { get; set; }
     
     int InternalIndex { get; }
     
@@ -51,7 +51,7 @@ public abstract unsafe class BaseUObject<TUObjectBase>(nint ptr, IUnrealFactory 
     public nint Ptr => (nint)_self;
     
     public abstract nint VTable { get; }
-    public abstract EObjectFlags ObjectFlags { get; }
+    public abstract EObjectFlags ObjectFlags { get; set; }
     public abstract int InternalIndex { get; }
     public abstract IUClass ClassPrivate { get; }
     public abstract FName NamePrivate { get; }

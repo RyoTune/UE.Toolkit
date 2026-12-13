@@ -26,6 +26,7 @@ using FStructParams = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FStructParams;
 using FField = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FField;
 using FFrame = UE.Toolkit.Core.Types.Unreal.UE5_2_1.FFrame;
 using UEngine = UE.Toolkit.Core.Types.Unreal.UE5_2_1.UEngine;
+using UPackage = UE.Toolkit.Core.Types.Unreal.UE5_0_3.UPackage;
 
 namespace UE.Toolkit.Core.Types.Unreal.Factories.UE5_2_1;
 
@@ -87,6 +88,7 @@ public class UnrealFactory : BaseUnrealFactory
     public override IUStruct CreateUStruct(nint ptr) => new UStruct_UE5_2_1(ptr, this, Memory);
     public override IUUserDefinedEnum CreateUUserDefinedEnum(nint ptr) => new UUserDefinedEnum_UE5_4_4(ptr, this, Memory);
     public override IUFunction CreateUFunction(nint ptr) => new UFunction_UE5_2_1(ptr, this, Memory);
+    public override IUPackage CreateUPackage(nint ptr) => new UPackage_UE5_2_1(ptr, this, Memory);
     public override IICppStructOps CreateICppStructOps(IntPtr ptr) => new ICppStructOps_UE5_4_4(ptr, Memory);
     public override IFFieldClass CreateFFieldClass(nint ptr) => new FFieldClass_UE5_4_4(ptr, this);
     public override IFField CreateFField(nint ptr) => new FField_UE5_2_1(ptr, this);
@@ -137,7 +139,9 @@ public unsafe class UStruct_UE5_2_1(nint ptr, IUnrealFactory factory, IUnrealMem
         get => _self->MinAlignment;
         set => _self->MinAlignment = value;
     }
-    public TArray<byte> Script { get; } = new();
+    public TArray<byte> Script => _self->Script;
+
+    public Ptr<TArray<byte>> pScript => new(&_self->Script);
 
     public IEnumerable<IFProperty> PropertyLink
         => new UE4_27_2.IFPropertyEnumerable(_factory.CreateFProperty((nint)_self->PropertyLink), PropertyType.PropertyLink,
@@ -404,4 +408,24 @@ public unsafe class UFunction_UE5_2_1(nint ptr, IUnrealFactory factory, IUnrealM
         get => (nint)_self->Func;
         set => _self->Func = (void*)value;
     }
+}
+
+public unsafe class UPackage_UE5_2_1(nint ptr, IUnrealFactory factory, IUnrealMemoryInternal memory)
+    : UObject_UE5_4_4(ptr, factory, memory), IUPackage
+{
+    private readonly UPackage* _self = (UPackage*)ptr;
+    
+    public EPackageFlags PackageFlags
+    {
+        get => _self->PackageFlagsPrivate;
+        set => _self->PackageFlagsPrivate = value;
+    }
+
+    public FGuid Guid => _self->Guid;
+
+    public ulong PackageId => _self->PackageId;
+
+    public FName FileName => _self->FileName;
+
+    public ulong FileSize => _self->FileSize;
 }

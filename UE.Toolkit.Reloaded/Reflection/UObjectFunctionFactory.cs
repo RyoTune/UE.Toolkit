@@ -18,6 +18,7 @@ public unsafe class UObjectFunctionFactory
     private UnrealClasses Classes { get; }
     internal IUnrealSpawning? Spawning { get; set; }
     private BasePropertyFactory PropertyFactory { get; }
+    private IRegisterBlueprintMethods RegisterBlueprintMethods { get; }
     
     private static IUnrealFactory? _factoryStatic;
     private static IUnrealClasses? _classesStatic;
@@ -48,16 +49,27 @@ public unsafe class UObjectFunctionFactory
         result = bIsStatic ? delParams : delParams[1..];
         return true; 
     }
+
+    private static bool TryGetUFunction(IFFrame frame, out IUFunction? func)
+    {
+        // Native call
+        func = frame.CurrentNativeFunction;
+        if (func != null) return true;
+        // Get funcptr from blueprint code
+        if (frame.Code == nint.Zero) return false;
+        var pFunc = *(nint*)(frame.Code - 8);
+        func = pFunc != nint.Zero ? _factoryStatic!.CreateUFunction(pFunc) : null;
+        return func != null;
+    }
     
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     internal static void execCSharpFunction(nint pObject, nint pFrame, nint returnValue)
     {
         var Object = _factoryStatic!.CreateUObject(pObject);
         var Frame = _factoryStatic!.CreateFFrame(pFrame);
-        var ufunction = Frame.CurrentNativeFunction;
-        if (ufunction == null)
+        if (!TryGetUFunction(Frame, out var ufunction))
         {
-            Log.Error($"{nameof(execCSharpFunction)} || FFrame->CurrentNativeFunction must be non-null for Toolkit blueprint methods!");
+            Log.Error($"{nameof(execCSharpFunction)} || Could not find the UFunction! The game will likely crash or freeze.");
             return;
         }
         var funcName = ufunction.NamePrivate.ToString();
@@ -159,9 +171,9 @@ public unsafe class UObjectFunctionFactory
     private static void FFrame_Step(nint pFrame, nint pObject, nint returnValue)
     {
         var Frame = _factoryStatic!.CreateFFrame(pFrame);
-        var opcode = Frame.Code;
+        var opcode = *(byte*)Frame.Code;
         Frame.Code++;
-        ((delegate* unmanaged[Stdcall]<nint, nint, nint, void>)((nint*)GNatives)[opcode])(pFrame, pObject, returnValue);
+        ((delegate* unmanaged[Stdcall]<nint, nint, nint, void>)((nint*)GNatives)[opcode])(pObject, pFrame, returnValue);
     }
     
     private static FFrame_StepExplicitProperty? FFrame_StepExplicitProperty_Static;
@@ -187,25 +199,32 @@ public unsafe class UObjectFunctionFactory
             return false;
         }
         var newFunc = Factory.CreateUFunction(funcObj.Ptr);
+        // required for FGlobalImportStore::FindAllScriptObjects to register the function globally
+        newFunc.ObjectFlags |= EObjectFlags.RF_Public | EObjectFlags.RF_Transient;
+        
         PropertyFactory.LinkToFunctionList(newFunc, parentClass);
         
         // Add parameters
         var attrib = Delegate.Method.GetCustomAttribute(typeof(UFunctionAttribute));
+        var flags = ((UFunctionAttribute)attrib)?.PropertyFunction ?? PropertyFunction.None;
         if (!GetDelegateParameters(Delegate, 
-                attrib != null && ((UFunctionAttribute)attrib).PropertyFunction.HasFlag(PropertyFunction.Static), 
+                attrib != null && flags.HasFlag(PropertyFunction.Static), 
                 out var delegateParams))
         {
             Log.Error($"{nameof(AddBlueprintMethod)} || \"{Name}\" || Non-static methods must have at least one parameter for the owning UObject");
             return false;
         }
-        var thisArg = Delegate.Method.GetParameters()[0];
-        if (
-            thisArg.ParameterType != typeof(nint) &&
-            thisArg.ParameterType != typeof(IUObject) && 
-            !thisArg.ParameterType.IsPointer)
+        if (!flags.HasFlag(PropertyFunction.Static))
         {
-            Log.Error($"{nameof(AddBlueprintMethod)} || \"{Name}\" || This argument for non-static method must be either a nint, IUObject or a pointer type");
-            return false;          
+            var thisArg = Delegate.Method.GetParameters()[0];
+            if (
+                thisArg.ParameterType != typeof(nint) &&
+                thisArg.ParameterType != typeof(IUObject) && 
+                !thisArg.ParameterType.IsPointer)
+            {
+                Log.Error($"{nameof(AddBlueprintMethod)} || \"{Name}\" || This argument for non-static method must be either a nint, IUObject or a pointer type");
+                return false;          
+            }   
         }
         foreach (var param in delegateParams)
         {
@@ -222,11 +241,10 @@ public unsafe class UObjectFunctionFactory
         newFunc.FunctionFlags = EFunctionFlags.FUNC_Final | EFunctionFlags.FUNC_Native | EFunctionFlags.FUNC_Public | EFunctionFlags.FUNC_BlueprintCallable;
         if (attrib != null)
         {
-            var Flags = ((UFunctionAttribute)attrib).PropertyFunction;
-            if (Flags.HasFlag(PropertyFunction.Pure)) newFunc.FunctionFlags |= EFunctionFlags.FUNC_BlueprintPure;
-            if (Flags.HasFlag(PropertyFunction.Static)) newFunc.FunctionFlags |= EFunctionFlags.FUNC_Static;
-            if (Flags.HasFlag(PropertyFunction.Virtual)) newFunc.FunctionFlags &= ~EFunctionFlags.FUNC_Final;
-            if (Flags.HasFlag(PropertyFunction.Const)) newFunc.FunctionFlags |= EFunctionFlags.FUNC_Const;
+            if (flags.HasFlag(PropertyFunction.Pure)) newFunc.FunctionFlags |= EFunctionFlags.FUNC_BlueprintPure;
+            if (flags.HasFlag(PropertyFunction.Static)) newFunc.FunctionFlags |= EFunctionFlags.FUNC_Static;
+            if (flags.HasFlag(PropertyFunction.Virtual)) newFunc.FunctionFlags &= ~EFunctionFlags.FUNC_Final;
+            if (flags.HasFlag(PropertyFunction.Const)) newFunc.FunctionFlags |= EFunctionFlags.FUNC_Const;
         }
         if (newFunc.ChildProperties.Any(x =>
                 Factory.CreateFProperty(x.Ptr).PropertyFlags.HasFlag(EPropertyFlags.CPF_OutParm)))
@@ -258,7 +276,7 @@ public unsafe class UObjectFunctionFactory
         var lastProp = newFunc.ChildProperties.Any() ? Factory.CreateFProperty(newFunc.ChildProperties.Last().Ptr) : null;
         newFunc.ParamSize = newFunc.GetTotalParameterSize();
         newFunc.ReturnValueOffset = bHasReturnValue ? lastProp.Offset_Internal : 0xffff;
-        newFunc.FunctionPtr = (nint)(delegate* unmanaged[Stdcall]<nint, nint, nint, void>)(&UObjectFunctionFactory.execCSharpFunction);
+        newFunc.FunctionPtr = (nint)(delegate* unmanaged[Stdcall]<nint, nint, nint, void>)(&execCSharpFunction);
         // Bind C# delegate to function
         var className = parentClass.NamePrivate.ToString();
         Classes.ToolkitBPFunctions.TryAdd(className, []);
@@ -271,7 +289,10 @@ public unsafe class UObjectFunctionFactory
     
     private static nint GNatives;
 
-    internal UObjectFunctionFactory(UnrealClasses classes, IUnrealFactory factory, BasePropertyFactory propertyFactory)
+    public void CallRegisterBlueprintMethods() => RegisterBlueprintMethods.Register();
+
+    internal UObjectFunctionFactory(UnrealClasses classes, IUnrealFactory factory, BasePropertyFactory propertyFactory,
+        IRegisterBlueprintMethods registerBlueprintMethods)
     {
         Project.Scans.AddScan("GNatives", x => GNatives = x);
         Factory = factory;
@@ -279,6 +300,7 @@ public unsafe class UObjectFunctionFactory
         Classes = classes;
         _classesStatic = Classes;
         PropertyFactory = propertyFactory;
+        RegisterBlueprintMethods = registerBlueprintMethods;
         
         _FFrame_StepExplicitProperty = new();
         
@@ -296,7 +318,15 @@ public unsafe class UObjectFunctionFactory
             { typeof(double), x => *(double*)x },
             { typeof(bool), x => *(bool*)x },
             { typeof(FName), x => *(FName*)x },
-            { typeof(FString), x => *(FString*)x },
+            /*
+            { typeof(FString), x =>
+            {
+                var str = (FString*)x;
+                str->Data.AllocatorInstance = null;
+                str->Data.ArrayNum = 0;
+                str->Data.ArrayMax = 0;
+            }},
+            */
             { GameConfig.Instance.GetFText(), x => *(nint*)x },
         };
         
@@ -335,3 +365,44 @@ public unsafe class UObjectFunctionFactory
         };
     }
 }
+
+public interface IRegisterBlueprintMethods
+{
+    void Register();   
+}
+
+public class RegisterBlueprintMethodsIoStore : IRegisterBlueprintMethods
+{
+    private nint GlobalImportStore;
+    
+    private delegate void FGlobalImportStore_FindAllScriptObjects(nint self);
+    
+    private SHFunction<FGlobalImportStore_FindAllScriptObjects> _FGlobalImportStore_FindAllScriptObjects;
+
+    private void FGlobalImportStore_FindAllScriptObjectsImpl(nint self)
+    {
+        if (GlobalImportStore == nint.Zero)
+            GlobalImportStore = self;
+        // Log.Information($"FGlobalImportStore::FindAllScriptObjects(0x{self:x})");
+        _FGlobalImportStore_FindAllScriptObjects.Hook.OriginalFunction(self);
+    }
+    
+    public void Register()
+    {
+        // if FindAllScriptObjects hasn't been called before, then no need to call it here since the game will do it
+        if (GlobalImportStore != nint.Zero)
+            _FGlobalImportStore_FindAllScriptObjects.Wrapper(GlobalImportStore);
+    }
+
+    public RegisterBlueprintMethodsIoStore()
+    {
+        _FGlobalImportStore_FindAllScriptObjects = new(FGlobalImportStore_FindAllScriptObjectsImpl);
+    }
+}
+
+/*
+public class RegisterBlueprintMethodsLegacy : IRegisterBlueprintMethods
+{
+    
+}
+*/

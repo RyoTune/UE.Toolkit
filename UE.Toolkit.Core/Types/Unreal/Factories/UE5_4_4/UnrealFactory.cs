@@ -67,6 +67,7 @@ public class UnrealFactory : BaseUnrealFactory
     public override IUStruct CreateUStruct(nint ptr) => new UStruct_UE5_4_4(ptr, this, Memory);
     public override IUUserDefinedEnum CreateUUserDefinedEnum(nint ptr) => new UUserDefinedEnum_UE5_4_4(ptr, this, Memory);
     public override IUFunction CreateUFunction(nint ptr) => new UFunction_UE5_4_4(ptr, this, Memory);
+    public override IUPackage CreateUPackage(nint ptr) => new UPackage_UE5_4_4(ptr, this, Memory);
     public override IICppStructOps CreateICppStructOps(IntPtr ptr) => new ICppStructOps_UE5_4_4(ptr, Memory);
     public override IFFieldClass CreateFFieldClass(nint ptr) => new FFieldClass_UE5_4_4(ptr, this);
     public override IFField CreateFField(nint ptr) => new FField_UE5_4_4(ptr, this);
@@ -333,7 +334,9 @@ public unsafe class UStruct_UE5_4_4(nint ptr, IUnrealFactory factory, IUnrealMem
         get => _self->MinAlignment;
         set => _self->MinAlignment = value;
     }
-    public TArray<byte> Script { get; } = new();
+    public TArray<byte> Script => _self->Script;
+
+    public Ptr<TArray<byte>> pScript => new(&_self->Script);
 
     public IEnumerable<IFProperty> PropertyLink
         => new IFPropertyEnumerable(_factory.CreateFProperty((nint)_self->PropertyLink), PropertyType.PropertyLink,
@@ -428,7 +431,11 @@ public unsafe class UObject_UE5_4_4(nint ptr, IUnrealFactory factory, IUnrealMem
 {
     public override nint VTable => _self->VTable;
 
-    public override EObjectFlags ObjectFlags => _self->ObjectFlags;
+    public override EObjectFlags ObjectFlags
+    {
+        get => _self->ObjectFlags;
+        set => _self->ObjectFlags = value;
+    }
 
     public override int InternalIndex => _self->InternalIndex;
 
@@ -524,6 +531,26 @@ public unsafe class UFunction_UE5_4_4(nint ptr, IUnrealFactory factory, IUnrealM
         get => (nint)_self->Func;
         set => _self->Func = (void*)value;
     }
+}
+
+public unsafe class UPackage_UE5_4_4(nint ptr, IUnrealFactory factory, IUnrealMemoryInternal memory)
+    : UObject_UE5_4_4(ptr, factory, memory), IUPackage
+{
+    private readonly UPackage* _self = (UPackage*)ptr;
+
+    public FGuid Guid => new();
+    
+    public EPackageFlags PackageFlags
+    {
+        get => _self->PackageFlagsPrivate;
+        set => _self->PackageFlagsPrivate = value;
+    }
+
+    public ulong PackageId => _self->PackageId;
+
+    public FName FileName => _self->FileName;
+
+    public ulong FileSize => _self->FileSize;
 }
 
 public unsafe class ICppStructOps_UE5_4_4(nint ptr, IUnrealMemoryInternal memory) : IICppStructOps

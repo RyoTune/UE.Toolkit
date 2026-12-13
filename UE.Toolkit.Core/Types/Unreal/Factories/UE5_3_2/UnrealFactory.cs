@@ -10,6 +10,7 @@ namespace UE.Toolkit.Core.Types.Unreal.Factories.UE5_3_2;
 public class UnrealFactory : UE.Toolkit.Core.Types.Unreal.Factories.UE5_4_4.UnrealFactory
 {
     public override IUEngine CreateUEngine(nint ptr) => new UEngine_UE5_3_2(ptr, this, Memory);
+    public override IUPackage CreateUPackage(nint ptr) => new UE5_2_1.UPackage_UE5_2_1(ptr, this, Memory);
     
     public unsafe class FWorldContextEnumerator(UEngine_UE5_3_2 owner, IUnrealFactory factory) 
         : IEnumerator<IFWorldContext>, IEnumerable<IFWorldContext>

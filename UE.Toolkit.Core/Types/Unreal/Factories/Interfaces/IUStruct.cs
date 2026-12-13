@@ -16,6 +16,8 @@ public interface IUStruct : IUObject
     
     TArray<byte> Script { get; }
     
+    Ptr<TArray<byte>> pScript { get; }
+    
     IEnumerable<IFProperty> PropertyLink { get; }
     
     IEnumerable<IFProperty> RefLink { get; }

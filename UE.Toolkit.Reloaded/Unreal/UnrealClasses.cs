@@ -557,24 +557,35 @@ public unsafe class UnrealClasses : IUnrealClasses
         else UObjectTypeFactory._getPrivateStaticClassBody_UE4 ??= GetPrivateStaticClassBodyUE4;
     }
 
+    private string GetPackageName(string? Package)
+        => Package ?? GetPackageNameToUObjectKey() ?? "/Script/CoreUObject";
+
     public bool CreateClass(
-        string Name, int extraSize, Action<nint> ObjectConstructor, Action<IUClass> ClassConstructor,
+        string? Package, string Name, int extraSize, Action<nint> ObjectConstructor, Action<IUClass> ClassConstructor,
         IUClass SuperClass, IUClass WithinClass, out IUClass? Out)
     {
         SetPrivateStaticClassBodyForTypeFactory();
-        return UObjectTypeFactory.CreateClass(Name, extraSize, ObjectConstructor, ClassConstructor, SuperClass, WithinClass, out Out);
+        return UObjectTypeFactory.CreateClass(GetPackageName(Package), Name, extraSize,
+            ObjectConstructor, ClassConstructor, SuperClass, WithinClass, out Out);
     }
 
-    public bool CreateClass<TObject>(string Name, Action<nint> ObjectConstructor, IUClass SuperClass,
+    public bool CreateClass<TObject>(string? Package, string Name, Action<nint> ObjectConstructor, IUClass SuperClass,
         IUClass WithinClass, out IUClass? Out) where TObject : unmanaged
     {
         SetPrivateStaticClassBodyForTypeFactory();
-        return UObjectTypeFactory.CreateClass<TObject>(Name, ObjectConstructor, SuperClass, WithinClass, out Out);
+        return UObjectTypeFactory.CreateClass<TObject>(GetPackageName(Package),Name, ObjectConstructor, 
+            SuperClass, WithinClass, out Out);
     }
 
     public bool AddBlueprintMethod(string Class, string Name, Delegate Delegate)
         => UObjectFunctionFactory.AddBlueprintMethod(Class, Name, Delegate);
 
+    public bool CreatePackage(string Name, out IUPackage? Package) =>
+        UObjectTypeFactory.CreatePackage(Name, out Package);
+
+    public void RegisterBlueprintMethods()
+        => UObjectFunctionFactory.CallRegisterBlueprintMethods();
+    
 #endregion
     
     #region IUnrealClassesInternal implementation
@@ -701,6 +712,7 @@ public unsafe class UnrealClasses : IUnrealClasses
     {
         Spawning = spawning;
         UObjectFunctionFactory.Spawning = spawning;
+        UObjectTypeFactory.Spawning = spawning;
     }
 
     public UnrealClasses(IUnrealFactory _Factory, IUnrealMemory _Memory, IUnrealObjects _Objects, IReloadedHooks _Hooks, ResolveAddress _Address)
@@ -717,7 +729,7 @@ public unsafe class UnrealClasses : IUnrealClasses
         UObjectTypeFactory = GameConfig.Instance.UObjectTypeFactory(this, TypeFactory);
         UObjectTypeFactory._ConstructUScriptStruct = ConstructUScriptStructImpl;
         UObjectTypeFactory._AddScriptStruct = AddScriptStruct;
-        UObjectFunctionFactory = new(this, Factory, PropertyFactory);
+        UObjectFunctionFactory = new(this, Factory, PropertyFactory, new RegisterBlueprintMethodsIoStore());
         
         Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, "Link", nameof(UStruct),
             value => UStructLinkOffset = value);

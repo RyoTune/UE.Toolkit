@@ -36,7 +36,11 @@ public class UnrealSpawning : IUnrealSpawning
     {
         var Params = Factory.CreateFStaticConstructObjectParameters();
         Params.SetParams(Class, Owner, new FName(Name));
-        return Factory.CreateUObject(_StaticConstructObjectInternal.Wrapper(Params.Ptr));
+        var pObj = _StaticConstructObjectInternal.Wrapper(Params.Ptr);
+        var newObj = pObj != nint.Zero ? Factory.CreateUObject(pObj) : null;
+        if (newObj != null && Owner == null)
+            Objects.GUObjectArray.AddToRootSet(newObj!.InternalIndex);
+        return newObj;
     }
     
     public IUObject? SpawnActor<TObject>(string Name) where TObject : unmanaged

@@ -39,7 +39,7 @@ public interface IUnrealFactory
     IUField CreateUField(nint ptr);
     IUStruct CreateUStruct(nint ptr);
     IUUserDefinedEnum CreateUUserDefinedEnum(nint ptr);
-    // IUPackage CreateUPackage(nint ptr); 
+    IUPackage CreateUPackage(nint ptr); 
     IUFunction CreateUFunction(nint ptr);
     IICppStructOps CreateICppStructOps(IntPtr ptr);
     
