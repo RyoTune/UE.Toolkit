@@ -42,7 +42,7 @@ UStruct_IsChildOf:
 
 UUserDefinedEnum_GetDisplayNameTextByIndex:
   candidates:
-    - pattern: 48 89 5C 24 ?? 55 56 57 48 83 EC 30 48 8B FA
+    - pattern: 48 89 5C 24 ?? 55 56 57 48 83 EC 30 48 8B FA 41 8B E8
 
 UDataTable_HandleDataTableChanged:
   candidates:

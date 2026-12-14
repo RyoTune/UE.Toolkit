@@ -117,7 +117,7 @@ public class ReturnValueDefinition(Func<string> typeName, string metaName, strin
 
 public class FunctionFactory(Context context)
 {
-    public List<FunctionDefinition> ResolveFunctions(IUClass uclass)
+    public List<FunctionDefinition?> ResolveFunctions(IUClass uclass, List<BasePropertyDefintion> propClass)
     {
         var PropFactory = new PropertyClassFactory(context);
         return uclass.GetFunctions()
@@ -141,10 +141,13 @@ public class FunctionFactory(Context context)
                 if (Param.PropertyFlags.HasFlag(EPropertyFlags.CPF_ReturnParm))
                 {
                     returnTypeName = PropFactory.GetPropTypenameFunctionParam(Param);
-                    var returnParamName = FunctionParamFactory.GetParamNameFromProperty(Param, context.Factory, context.Classes);
-                    ReturnValue = new(returnTypeName, Param.ClassPrivate.Name, returnParamName, Builtins.IsNullableProperty(Param));
+                    var returnParamName =
+                        FunctionParamFactory.GetParamNameFromProperty(Param, context.Factory, context.Classes);
+                    ReturnValue = new(returnTypeName, Param.ClassPrivate.Name, returnParamName,
+                        Builtins.IsNullableProperty(Param));
                     break;
                 }
+
                 var paramName = Builtins.SanitizeForTypename(Builtins.SanitizeName(Param.NamePrivate));
                 if (nameUse.TryGetValue(paramName, out var useCount))
                 {
@@ -155,24 +158,32 @@ public class FunctionFactory(Context context)
                 {
                     nameUse[paramName] = 1;
                 }
+
                 var propTypeName = PropFactory.GetPropTypenameFunctionParam(Param);
                 if (propTypeName == null)
                 {
-                    Log.Error($"{nameof(ResolveFunctions)} || Could not determine data types for all parameters in '{x.NamePrivate}'");
+                    Log.Error(
+                        $"{nameof(ResolveFunctions)} || Could not determine data types for all parameters in '{x.NamePrivate}'");
                     return null;
                 }
-                HeadParams.Add(new ParameterHeadDefinition(paramName, propTypeName, Param, Builtins.IsNullableProperty(Param) ));
-                BodyParams.Add(new ParameterBodyDefinition(paramName, propTypeName, Param, false ));
+
+                HeadParams.Add(new ParameterHeadDefinition(paramName, propTypeName, Param,
+                    Builtins.IsNullableProperty(Param)));
+                BodyParams.Add(new ParameterBodyDefinition(paramName, propTypeName, Param, false));
                 if (Param.ClassPrivate.Name is "ObjectProperty" or "ClassProperty" or "ClassPtrProperty")
                 {
                     BodyPrefix.Add($"nint {paramName}_Ptr = {paramName}?.Inner.Ptr ?? nint.Zero;");
                     if (Param.PropertyFlags.HasFlag(EPropertyFlags.CPF_OutParm))
-                        BodyPostfix.Add($"{paramName} = {paramName}_Ptr != nint.Zero ? new(Inner.GetFactory().CreateUObject({paramName}_Ptr)) : null;");
+                        BodyPostfix.Add(
+                            $"{paramName} = {paramName}_Ptr != nint.Zero ? new(Inner.GetFactory().CreateUObject({paramName}_Ptr)) : null;");
                 }
             }
             if (BodyParams.Count > 0) BodyParams.Last().IsLast = true;
             var funcName = x.NamePrivate.ToString();
             var funcNameSanitized = Builtins.SanitizeForFunctionName(Builtins.SanitizeName(funcName));
+            // If there is a method with the same name as a property
+            if (propClass.Exists(x => x.Name == funcNameSanitized))
+                funcNameSanitized += "Impl";
             return new FunctionDefinition(funcNameSanitized, funcName, returnTypeName, HeadParams, BodyParams, 
                 ReturnValue, BodyPrefix, BodyPostfix);
         })

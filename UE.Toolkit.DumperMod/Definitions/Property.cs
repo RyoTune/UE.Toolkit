@@ -57,8 +57,18 @@ public abstract class BasePropertyFactory(Context context)
             if (!AllowGenerationForProperty(prop)) continue;
             var newProp = ResolveProperty(prop);
             if (newProp == null) continue;
-            var numSameName = props.Count(x => x.Name.StartsWith(newProp.Name)); // Compare against sanitized name, since that's what props are using.
-            if (numSameName > 0) newProp.Name = $"{newProp.Name}_{numSameName + 1}";
+            var duplicateNames = props.Count(x => x.Name == newProp.Name);
+            // PropName, PropName_1, PropName_2 etc.
+            if (duplicateNames > 0)
+            {
+                var targetName = $"{newProp.Name}_{duplicateNames}";
+                while (props.Exists(x => x.Name == targetName))
+                {
+                    duplicateNames++;
+                    targetName = $"{newProp.Name}_{duplicateNames}";
+                }
+                newProp.Name = targetName;
+            }
             props.Add(newProp);
         }
 
