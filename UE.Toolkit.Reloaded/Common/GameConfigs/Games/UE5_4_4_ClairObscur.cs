@@ -11,7 +11,7 @@ namespace UE.Toolkit.Reloaded.Common.GameConfigs.Games;
 // ReSharper disable once InconsistentNaming
 public class UE5_4_4_ClairObscur : IGameConfig
 {
-    public virtual string Id => "Clair Obscur";
+    public virtual string Id => "P4R";
     public virtual IUnrealFactory Factory { get; } = new UnrealFactory();
     public virtual IUnrealMemory Memory { get; } = new UnrealMemory();
     public virtual IPropertyFlagsBuilder FlagsBuilder { get; } = new PropertyFlagsBuilder();

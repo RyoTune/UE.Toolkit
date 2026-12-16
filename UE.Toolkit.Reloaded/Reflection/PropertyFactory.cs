@@ -443,6 +443,9 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
     public abstract bool CreateStruct(out IFStructProperty? NewProperty,
         string Name, string TypeName, int Offset, PropertyVisibility Visibility);
     
+    public abstract bool CreateStruct(out IFStructProperty? NewProperty, IUFunction Function,
+        string Name, string TypeName, int Offset, PropertyVisibility Visibility, PropertyFuncParam ParamType);
+    
     public abstract bool CreateStructDTSpecial(out IFObjectProperty? NewProperty,
         string Name, string TypeName, int Offset, PropertyVisibility Visibility);
     
@@ -463,6 +466,9 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
     public abstract bool CreateObject(out IFObjectProperty? NewProperty,
         string Name, string TypeName, int Offset, PropertyVisibility Visibility);
     
+    public abstract bool CreateObject(out IFObjectProperty? NewProperty, IUFunction Function,
+        string Name, string TypeName, int Offset, PropertyVisibility Visibility, PropertyFuncParam ParamType);
+    
     public bool CreateClass<TClass, TField>(out IFClassProperty? NewProperty,
         string Name, int Offset, PropertyVisibility Visibility)
         where TClass : unmanaged
@@ -478,6 +484,16 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
             return false;
         NewProperty = Factory.CreateFClassProperty(ObjectProperty!.Ptr);
         return true;
+    }
+
+    public bool CreateClass(out IFObjectProperty? NewProperty, IUFunction Function,
+        string Name, int Offset, PropertyVisibility Visibility, PropertyFuncParam ParamType)
+    {
+        NewProperty = null;
+        if (!CreateObject(out var ObjectProperty, Function, Name, "Class", Offset, Visibility, ParamType))
+            return false;
+        NewProperty = Factory.CreateFClassProperty(ObjectProperty!.Ptr);
+        return true;   
     }
     
     public bool CreateName<TOwner>(out IFProperty? NewProperty,
@@ -558,20 +574,59 @@ public abstract class BasePropertyFactory(IUnrealFactory factory, IUnrealMemory 
     
     #region BLUEPRINT METHODS
 
-    public abstract bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
-    public abstract bool AddI16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
-    public abstract bool AddI32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
-    public abstract bool AddI64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
-    public abstract bool AddU8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
-    public abstract bool AddU16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
-    public abstract bool AddU32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
-    public abstract bool AddU64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
-    public abstract bool AddF32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
-    public abstract bool AddF64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
-    public abstract bool AddCBoolParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
-    public abstract bool AddNameParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
-    public abstract bool AddStringParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
-    public abstract bool AddTextParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public abstract bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
+
+    public abstract bool AddI16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
+
+    public abstract bool AddI32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
+
+    public abstract bool AddI64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
+
+    public abstract bool AddU8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
+
+    public abstract bool AddU16Parameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
+
+    public abstract bool AddU32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
+
+    public abstract bool AddU64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
+
+    public abstract bool AddF32Parameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
+
+    public abstract bool AddF64Parameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
+
+    public abstract bool AddCBoolParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
+    
+    public abstract bool AddBitBoolParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
+
+    public abstract bool AddNameParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
+
+    public abstract bool AddStringParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
+
+    public abstract bool AddTextParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
+    
+    public abstract bool AddStructParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        Type CSharpType, out IFProperty? Out);
+    
+    public abstract bool AddObjectParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        Type? CSharpType, out IFProperty? Out);
+    
+    public abstract bool AddClassParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out);
     
     #endregion
     
@@ -701,16 +756,21 @@ public abstract class PropertyFactoryDefault(
     protected abstract void SetPropertyFieldsInner<T>(IFProperty Property, int Offset,
         PropertyVisibility Visibility, PropertyBuilderFlags PropertyFlags);
 
-    private void SetPropertyFields_FuncParam<T>(IFProperty Property, int Offset, 
-        PropertyVisibility Visibility, PropertyBuilderFlags PropertyFlags, PropertyFuncParam ParamType)
+    private PropertyBuilderFlags FromPropertyFuncParam(PropertyFuncParam ParamType)
     {
-        PropertyFlags |= ParamType switch
+        return ParamType switch
         {
             PropertyFuncParam.None => PropertyBuilderFlags.FuncParam,
             PropertyFuncParam.Return => PropertyBuilderFlags.FuncParam | PropertyBuilderFlags.Return,
             PropertyFuncParam.RefParam => PropertyBuilderFlags.FuncParam | PropertyBuilderFlags.RefParam,
             PropertyFuncParam.NOT_A_PARAM => 0,
         };
+    }
+
+    private void SetPropertyFields_FuncParam<T>(IFProperty Property, int Offset, 
+        PropertyVisibility Visibility, PropertyBuilderFlags PropertyFlags, PropertyFuncParam ParamType)
+    {
+        PropertyFlags |= FromPropertyFuncParam(ParamType);
         SetPropertyFieldsInner<T>(Property, Offset, Visibility, PropertyFlags);
     }
     
@@ -729,11 +789,11 @@ public abstract class PropertyFactoryDefault(
         PropertyVisibility Visibility, PropertyFuncParam ParamType)
         => SetPropertyFields_FuncParam<T>(Property, Offset, Visibility, PropertyBuilderFlags.None, ParamType);
 
-    protected abstract bool CreateStructInner(
-        out IFStructProperty? NewProperty,
+    protected abstract bool CreateStructInner(out IFStructProperty? NewProperty,
         string Name,
         int Offset,
         PropertyVisibility Visibility,
+        PropertyBuilderFlags PropertyFlags,
         IUStruct? ClassReflection,
         FieldClassGlobal PropertyClass,
         IUScriptStruct ScriptStruct);
@@ -745,7 +805,7 @@ public abstract class PropertyFactoryDefault(
         if (!TryGetClassAndProperty(Class, "StructProperty", out var ClassReflection, out var PropertyClass)
             || !Classes.GetScriptStructInfoFromType<TField>(out var ScriptStruct))
             return false;
-        return CreateStructInner(out NewProperty, Name, Offset, Visibility, ClassReflection, PropertyClass!, ScriptStruct!);
+        return CreateStructInner(out NewProperty, Name, Offset, Visibility, PropertyBuilderFlags.None, ClassReflection, PropertyClass!, ScriptStruct!);
     }
     
     public override bool CreateStruct<TField>(out IFStructProperty? NewProperty, string Name, int Offset,
@@ -755,7 +815,7 @@ public abstract class PropertyFactoryDefault(
         if (!GetProperty("StructProperty", out var PropertyClass)
             || !Classes.GetScriptStructInfoFromType<TField>(out var ScriptStruct))
             return false;
-        return CreateStructInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass!, ScriptStruct!);
+        return CreateStructInner(out NewProperty, Name, Offset, Visibility, PropertyBuilderFlags.None, null, PropertyClass!, ScriptStruct!);
     }
     
     public override bool CreateStruct(out IFStructProperty? NewProperty, string Name, string TypeName, int Offset,
@@ -765,7 +825,17 @@ public abstract class PropertyFactoryDefault(
         if (!GetProperty("StructProperty", out var PropertyClass)
             || !Classes.GetScriptStructInfoFromName($"F{TypeName}", out var ScriptStruct))
             return false;
-        return CreateStructInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass!, ScriptStruct!);
+        return CreateStructInner(out NewProperty, Name, Offset, Visibility, PropertyBuilderFlags.None, null, PropertyClass!, ScriptStruct!);
+    }
+    
+    public override bool CreateStruct(out IFStructProperty? NewProperty, IUFunction Function, string Name, 
+        string TypeName, int Offset, PropertyVisibility Visibility, PropertyFuncParam ParamType)
+    {
+        NewProperty = null;
+        if (!GetProperty("StructProperty", out var PropertyClass)
+            || !Classes.GetScriptStructInfoFromName($"F{TypeName}", out var ScriptStruct))
+            return false;
+        return CreateStructInner(out NewProperty, Name, Offset, Visibility, FromPropertyFuncParam(ParamType), Function, PropertyClass!, ScriptStruct!);
     }
 
     protected abstract bool CreateObjectInner(
@@ -773,6 +843,7 @@ public abstract class PropertyFactoryDefault(
         string Name,
         int Offset,
         PropertyVisibility Visibility,
+        PropertyBuilderFlags PropertyFlags,
         IUStruct? ClassReflection,
         FieldClassGlobal PropertyClass,
         IUClass FieldClass);
@@ -784,7 +855,7 @@ public abstract class PropertyFactoryDefault(
         if (!TryGetClassAndProperty(Class, "ObjectProperty", out var ClassReflection, out var PropertyClass)
             || !Classes.GetClassInfoFromClass<TField>(out var FieldClass))
             return false;
-        return CreateObjectInner(out NewProperty, Name, Offset, Visibility, ClassReflection, PropertyClass!, FieldClass!);
+        return CreateObjectInner(out NewProperty, Name, Offset, Visibility, PropertyBuilderFlags.None, ClassReflection, PropertyClass!, FieldClass!);
     }
 
     public override bool CreateObject<TField>(out IFObjectProperty? NewProperty, string Name, int Offset,
@@ -794,7 +865,7 @@ public abstract class PropertyFactoryDefault(
         if (!GetProperty("ObjectProperty", out var PropertyClass)
             || !Classes.GetClassInfoFromClass<TField>(out var Class))
             return false;
-        return CreateObjectInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass!, Class!);
+        return CreateObjectInner(out NewProperty, Name, Offset, Visibility, PropertyBuilderFlags.None, null, PropertyClass!, Class!);
     }
     
     public override bool CreateObject(out IFObjectProperty? NewProperty, string Name, string TypeName, int Offset,
@@ -804,7 +875,19 @@ public abstract class PropertyFactoryDefault(
         if (!GetProperty("ObjectProperty", out var PropertyClass)
             || !Classes.GetClassInfoFromName($"U{TypeName}", out var Class))
             return false;
-        return CreateObjectInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass!, Class!);
+        return CreateObjectInner(out NewProperty, Name, Offset, Visibility, PropertyBuilderFlags.None, null, PropertyClass!, Class!);
+    }
+    
+    public override bool CreateObject(out IFObjectProperty? NewProperty, IUFunction Function, string Name,
+        string TypeName, int Offset, PropertyVisibility Visibility, PropertyFuncParam ParamType)
+    {
+        Log.Information($"CreateObject: {TypeName}");
+        NewProperty = null;
+        if (!GetProperty("ObjectProperty", out var PropertyClass)
+            || !Classes.GetClassInfoFromName($"U{TypeName}", out var Class))
+            return false;
+        Log.Information($"CreateObject: call CreateObjectInner");
+        return CreateObjectInner(out NewProperty, Name, Offset, Visibility, FromPropertyFuncParam(ParamType), Function, PropertyClass!, Class!);
     }
 
     protected abstract bool CreateArrayInner(
@@ -812,6 +895,7 @@ public abstract class PropertyFactoryDefault(
         string Name,
         int Offset,
         PropertyVisibility Visibility,
+        PropertyBuilderFlags PropertyFlags,
         IUStruct? ClassReflection,
         FieldClassGlobal PropertyClass,
         IFProperty Inner);
@@ -822,7 +906,7 @@ public abstract class PropertyFactoryDefault(
         NewProperty = null;
         if (!TryGetClassAndProperty(Class, "ArrayProperty", out var ClassReflection, out var PropertyClass))
             return false;
-        return CreateArrayInner(out NewProperty, Name, Offset, Visibility, ClassReflection, PropertyClass!, Inner);
+        return CreateArrayInner(out NewProperty, Name, Offset, Visibility, PropertyBuilderFlags.None, ClassReflection, PropertyClass!, Inner);
     }
     
     public override bool CreateArray(out IFArrayProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility,
@@ -831,7 +915,7 @@ public abstract class PropertyFactoryDefault(
         NewProperty = null;
         if (!GetProperty("ArrayProperty", out var PropertyClass))
             return false;
-        return CreateArrayInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass!, Inner);
+        return CreateArrayInner(out NewProperty, Name, Offset, Visibility, PropertyBuilderFlags.None, null, PropertyClass!, Inner);
     }
     
     protected abstract bool CreateMapInner(
@@ -839,6 +923,7 @@ public abstract class PropertyFactoryDefault(
         string Name, 
         int Offset,
         PropertyVisibility Visibility,
+        PropertyBuilderFlags PropertyFlags,
         IUStruct? ClassReflection,
         FieldClassGlobal PropertyClass,
         IFProperty Key,
@@ -850,7 +935,7 @@ public abstract class PropertyFactoryDefault(
         NewProperty = null;
         if (!TryGetClassAndProperty(Class, "MapProperty", out var ClassReflection, out var PropertyClass))
             return false;
-        return CreateMapInner(out NewProperty, Name, Offset, Visibility, ClassReflection, PropertyClass!, Key, Value);
+        return CreateMapInner(out NewProperty, Name, Offset, Visibility, PropertyBuilderFlags.None, ClassReflection, PropertyClass!, Key, Value);
     }
     
     public override bool CreateMap(out IFMapProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility,
@@ -859,7 +944,7 @@ public abstract class PropertyFactoryDefault(
         NewProperty = null;
         if (!GetProperty("MapProperty", out var PropertyClass))
             return false;
-        return CreateMapInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass!, Key, Value);
+        return CreateMapInner(out NewProperty, Name, Offset, Visibility, PropertyBuilderFlags.None, null, PropertyClass!, Key, Value);
     }
 
     protected abstract bool CreateEnumInner(
@@ -867,6 +952,7 @@ public abstract class PropertyFactoryDefault(
         string Name,
         int Offset,
         PropertyVisibility Visibility,
+        PropertyBuilderFlags PropertyFlags,
         IUStruct? ClassReflection,
         FieldClassGlobal PropertyClass,
         IUEnum Enum);
@@ -878,7 +964,7 @@ public abstract class PropertyFactoryDefault(
         if (!TryGetClassAndProperty(Class, "EnumProperty", out var ClassReflection, out var PropertyClass)
             || !Classes.GetEnumInfoFromType<TEnum>(out var Enum))
             return false;
-        return CreateEnumInner(out NewProperty, Name, Offset, Visibility, ClassReflection, PropertyClass, Enum);
+        return CreateEnumInner(out NewProperty, Name, Offset, Visibility, PropertyBuilderFlags.None, ClassReflection, PropertyClass, Enum);
     }
 
     public override bool CreateEnum<TEnum>(out IFEnumProperty? NewProperty, string Name, int Offset, PropertyVisibility Visibility)
@@ -887,7 +973,7 @@ public abstract class PropertyFactoryDefault(
         if (!GetProperty("EnumProperty", out var PropertyClass)
             || !Classes.GetEnumInfoFromType<TEnum>(out var Enum))
             return false;
-        return CreateEnumInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass, Enum);
+        return CreateEnumInner(out NewProperty, Name, Offset, Visibility, PropertyBuilderFlags.None, null, PropertyClass, Enum);
     }
 
     public override bool CreateEnum(out IFEnumProperty? NewProperty, string Name, string TypeName, int Offset,
@@ -897,13 +983,26 @@ public abstract class PropertyFactoryDefault(
         if (!GetProperty("EnumProperty", out var PropertyClass)
             || !Classes.GetEnumInfoFromName(TypeName, out var Enum))
             return false;
-        return CreateEnumInner(out NewProperty, Name, Offset, Visibility, null, PropertyClass, Enum);
+        return CreateEnumInner(out NewProperty, Name, Offset, Visibility, PropertyBuilderFlags.None, null, PropertyClass, Enum);
     }
 
-    private int GetOffsetForNextParameter(IUFunction function, int typeSize)
+    private int GetOffsetForNextParameter(IUFunction function, int typeAlign)
     {
         var LastProperty = function.ChildProperties.Any() ? Factory.CreateFProperty(function.ChildProperties.Last().Ptr) : null;
-        return LastProperty != null ? (LastProperty.Offset_Internal + LastProperty.ElementSize + (typeSize - 1)) & ~(typeSize - 1) : 0;
+        return LastProperty != null ? (LastProperty.Offset_Internal + LastProperty.ElementSize + (typeAlign - 1)) & ~(typeAlign - 1) : 0;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Align<T> where T : unmanaged
+    {
+        private byte _Padding;
+        private T Type;
+    }
+
+    private int AlignOf(Type type)
+    {
+        var typeToAlign = typeof(Align<>).MakeGenericType(type);
+        return (int)Marshal.OffsetOf(typeToAlign, "Type");
     }
 
     public override bool AddI8Parameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
@@ -948,18 +1047,71 @@ public abstract class PropertyFactoryDefault(
 
     public override bool AddCBoolParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
         out IFProperty? Out)
-        => CreateBoolPropertyInner(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(double)), 
-            ParamType, new(1, 255));  
+        => CreateBoolPropertyInner(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(bool)), 
+            ParamType, new(1, 255));
+
+    public override bool AddBitBoolParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out)
+    {
+        var lastProp = function.PropertyLink.Any() ? function.PropertyLink.Last() : null;
+        if (lastProp == null)
+            return CreateBoolPropertyInner(out Out, function, Name, 0, ParamType, new(1, 1));
+        if (lastProp.ClassPrivate.Name == "BoolProperty")
+        {
+            var boolProp = Factory.CreateFBoolProperty(lastProp.Ptr);
+            var byteOffset = boolProp.FieldMask switch
+            {
+                byte.MaxValue => boolProp.Offset_Internal + 1,
+                var v => boolProp.Offset_Internal + (v < 0x80 ? 0 : 1)
+            };
+            var bitOffset = boolProp.FieldMask switch
+            {
+                byte.MaxValue => (byte)1,
+                var v => (byte)(v < 0x80 ? v << 1 : 1)
+            };
+            var mask = new BooleanMask(bitOffset, bitOffset);
+            return CreateBoolPropertyInner(out Out, function, Name, byteOffset, ParamType, mask);
+        }
+        return CreateBoolPropertyInner(out Out, function, Name, lastProp.Offset_Internal + 1, ParamType, new(1, 1));
+    }
     
     public override unsafe bool AddNameParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
         => CreateCopyPropertyInner<FName, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(FName)),
             "NameProperty", ParamType);
     
     public override unsafe bool AddStringParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
-        => CreateStringPropertyInner<FName, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(FString)),
+        => CreateStringPropertyInner<FString, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(nint)),
             "StrProperty", ParamType);
     
     public override unsafe bool AddTextParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
-        => CreateStringPropertyInner<FName, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(nint)),
+        => CreateStringPropertyInner<nint, FProperty>(out Out, function, Name, GetOffsetForNextParameter(function, sizeof(nint)),
             "TextProperty", ParamType);
+
+    public override unsafe bool AddStructParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        Type CSharpType, out IFProperty? Out)
+    {
+        var result = CreateStruct(out var Prop, function, Name, CSharpType.Name[1..], 
+            GetOffsetForNextParameter(function, AlignOf(CSharpType)), PropertyVisibility.Public, ParamType);
+        Out = Prop;
+        return result;
+    }
+    
+    public override unsafe bool AddObjectParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        Type? CSharpType, out IFProperty? Out)
+    {
+        var typeName = CSharpType?.Name[1..] ?? "Object";
+        var result = CreateObject(out var Prop, function, Name, typeName, 
+            GetOffsetForNextParameter(function, sizeof(nint)), PropertyVisibility.Public, ParamType);
+        Out = Prop;
+        return result;
+    }
+    
+    public override unsafe bool AddClassParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        out IFProperty? Out)
+    {
+        var result = CreateClass(out var Prop, function, Name,
+            GetOffsetForNextParameter(function, sizeof(nint)), PropertyVisibility.Public, ParamType);
+        Out = Prop;
+        return result;
+    }
 }

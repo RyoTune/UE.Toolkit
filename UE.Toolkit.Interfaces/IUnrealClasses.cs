@@ -993,7 +993,8 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Name">Name of the parameter</param>
     /// <param name="ParamType">Parameter settings</param>
     /// <returns>True if the parameter was added successfully.</returns>
-    public bool AddStructParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public bool AddStructParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        Type CSharpType, out IFProperty? Out);
     
     /// <summary>
     /// Adds a by-reference object parameter to a function. Intended for inserting parameters to a new blueprint function.
@@ -1002,7 +1003,8 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <param name="Name">Name of the parameter</param>
     /// <param name="ParamType">Parameter settings</param>
     /// <returns>True if the parameter was added successfully.</returns>
-    public bool AddObjectParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
+    public bool AddObjectParameter(IUFunction function, string Name, PropertyFuncParam ParamType, 
+        Type? CSharpType, out IFProperty? Out);
     
     /// <summary>
     /// Adds a by-reference class parameter to a function. Intended for inserting parameters to a new blueprint function.

@@ -16,30 +16,218 @@ public unsafe class UObjectFunctionFactory
     
     private IUnrealFactory Factory { get; }
     private UnrealClasses Classes { get; }
+    private IUnrealMemory Memory { get; }
     internal IUnrealSpawning? Spawning { get; set; }
     private BasePropertyFactory PropertyFactory { get; }
     private IRegisterBlueprintMethods RegisterBlueprintMethods { get; }
     
     private static IUnrealFactory? _factoryStatic;
     private static IUnrealClasses? _classesStatic;
+    private static IUnrealMemory? _memoryStatic;
     
-    internal static Dictionary<Type, Func<nint, object>>? CopyToCSharpParam;
-    internal static Dictionary<Type, Action<nint, object>>? TypeToFuncParam;
-    
-    private delegate bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out);
-
-    private readonly Dictionary<Type, CreateParameter> TypeToFPropertyParam;
-    
-    private bool TryAddParameterToFunction(IUFunction Func, string Name, Type Type, PropertyFuncParam Flags)
+    private abstract class ToolkitFunctionParamBase
     {
-        if (TypeToFPropertyParam.TryGetValue(Type, out var callback))
-        {
-            callback(Func, Name, Flags, out _);
-            return true;
-        }
-        Log.Error($"{nameof(TryAddParameterToFunction)} || Could not determine the FProperty type for \"{Name}\" ({Type.FullName})");
-        return false;
+        public abstract object CopyToCSharpParam(nint ptr);
+
+        public abstract bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out);
+
+        public abstract void TypeToFuncParam(nint ptr, object obj);
+
+        public virtual void FreeParam(object obj) {}
     }
+
+    private abstract class ToolkitFunctionParamBaseCopy<TType>
+        : ToolkitFunctionParamBase
+        where TType : unmanaged
+    {
+        public override object CopyToCSharpParam(nint ptr) => *(TType*)ptr;
+        
+        public override void TypeToFuncParam(nint ret, object val) => *(TType*)ret = (TType)val;
+    }
+
+    private class ToolkitFunctionParamSByte : ToolkitFunctionParamBaseCopy<sbyte>
+    {
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddI8Parameter(function, Name, ParamType, out Out);
+    }
+    
+    private class ToolkitFunctionParamShort : ToolkitFunctionParamBaseCopy<short>
+    {
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddI16Parameter(function, Name, ParamType, out Out);
+    }
+    
+    private class ToolkitFunctionParamInt : ToolkitFunctionParamBaseCopy<int>
+    {
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddI32Parameter(function, Name, ParamType, out Out);
+    }
+    
+    private class ToolkitFunctionParamLong : ToolkitFunctionParamBaseCopy<long>
+    {
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddI64Parameter(function, Name, ParamType, out Out);
+    }
+    
+    private class ToolkitFunctionParamByte : ToolkitFunctionParamBaseCopy<byte>
+    {
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddU8Parameter(function, Name, ParamType, out Out);
+    }
+    
+    private class ToolkitFunctionParamUShort : ToolkitFunctionParamBaseCopy<ushort>
+    {
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddU16Parameter(function, Name, ParamType, out Out);
+    }
+    
+    private class ToolkitFunctionParamUInt : ToolkitFunctionParamBaseCopy<uint>
+    {
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddU32Parameter(function, Name, ParamType, out Out);
+    }
+    
+    private class ToolkitFunctionParamULong : ToolkitFunctionParamBaseCopy<ulong>
+    {
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddU64Parameter(function, Name, ParamType, out Out);
+    }
+    
+    private class ToolkitFunctionParamFloat : ToolkitFunctionParamBaseCopy<float>
+    {
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddF32Parameter(function, Name, ParamType, out Out);
+    }
+    
+    private class ToolkitFunctionParamDouble : ToolkitFunctionParamBaseCopy<double>
+    {
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddF64Parameter(function, Name, ParamType, out Out);
+    }
+    
+    private class ToolkitFunctionParamCBool : ToolkitFunctionParamBaseCopy<bool>
+    {
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddCBoolParameter(function, Name, ParamType, out Out);
+    }
+
+    private class ToolkitFunctionParamBitBool(int bit) : ToolkitFunctionParamBase
+    {
+        private int Bit { get; } = bit;
+
+        public override object CopyToCSharpParam(nint ptr) => (*(byte*)ptr & (1 << Bit)) != 0;
+
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
+            => _classesStatic!.AddBitBoolParameter(function, Name, ParamType, out Out);
+        
+        public override void TypeToFuncParam(nint ret, object val) 
+            => *(byte*)ret = (byte)(((bool)val ? 1 << Bit : 0) | *(byte*)ret & ~(1 << Bit));
+    }
+    
+    private class ToolkitFunctionParamName : ToolkitFunctionParamBaseCopy<FName>
+    {
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddNameParameter(function, Name, ParamType, out Out);
+    }
+
+    private class ToolkitFunctionParamString : ToolkitFunctionParamBaseCopy<FString>
+    {
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddStringParameter(function, Name, ParamType, out Out);
+        
+        public override void FreeParam(object obj) => _memoryStatic!.Free((nint)((FString)obj).Data.AllocatorInstance);
+    }
+    
+    private class ToolkitFunctionParamText : ToolkitFunctionParamBaseCopy<nint>
+    {
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddTextParameter(function, Name, ParamType, out Out);
+    }
+    
+    // For handling cases where a struct function parameter is passed by-value
+    private class ToolkitFunctionParamStruct(Type structType, Action<object>? freeCb = null) : ToolkitFunctionParamBase
+    {
+        private Type StructType { get; } = structType;
+
+        private Action<object>? FreeCb { get; } = freeCb;
+
+        private int _sizeOf = -1;
+
+        private int SizeOf
+        {
+            get
+            {
+                // Must be the same SizeOf as what we pass into type reflection
+                if (_sizeOf == -1) _sizeOf = Marshal.SizeOf(StructType);
+                return _sizeOf;
+            }
+        }
+
+        public override object CopyToCSharpParam(nint ptr)
+        {
+            var instance = Activator.CreateInstance(StructType)!;
+            var handle = GCHandle.Alloc(instance, GCHandleType.Pinned);
+            NativeMemory.Copy((void*)ptr, (void*)handle.AddrOfPinnedObject(), (nuint)SizeOf);
+            handle.Free();
+            return instance;
+        }
+
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out)
+            => _classesStatic!.AddStructParameter(function, Name, ParamType, StructType, out Out);
+
+        public override void TypeToFuncParam(nint ptr, object obj)
+        {
+            var handle = GCHandle.Alloc(obj, GCHandleType.Pinned);
+            NativeMemory.Copy((void*)handle.AddrOfPinnedObject(), (void*)ptr, (nuint)SizeOf);
+            handle.Free();           
+        }
+
+        public override void FreeParam(object obj) => FreeCb?.Invoke(obj);
+    }
+
+    private abstract class ToolkitFunctionParamObjectBase<TInterface>(Type objectType) : ToolkitFunctionParamBase
+        where TInterface : IPtr
+    {
+        protected Type? ObjectType { get; } = objectType != typeof(TInterface) ? objectType : null;
+
+        public override object CopyToCSharpParam(nint ptr)
+            => ObjectType != null ? *(nint*)ptr : _factoryStatic!.CreateUObject(*(nint*)ptr);
+
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddObjectParameter(function, Name, ParamType,
+            ObjectType, out Out);
+
+        public override void TypeToFuncParam(nint ptr, object obj)
+        {
+            if (ObjectType != null) *(nint*)ptr = (nint)obj;
+            else *(nint*)ptr = ((TInterface)obj).Ptr;
+        }   
+    }
+
+    private class ToolkitFunctionParamObject(Type objectType)
+        : ToolkitFunctionParamObjectBase<IUObject>(objectType);
+
+    private class ToolkitFunctionParamClass()
+        : ToolkitFunctionParamObjectBase<IUClass>(typeof(IUClass))
+    {
+        public override object CopyToCSharpParam(nint ptr)
+            => ObjectType != null ? *(nint*)ptr : _factoryStatic!.CreateUClass(*(nint*)ptr);
+
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out) => _classesStatic!.AddClassParameter(function, Name, ParamType, out Out);   
+    }
+
+    /*
+    private class ToolkitFunctionParamArray(Type arrayType) : ToolkitFunctionParamBase
+    {
+        private Type ArrayType { get; } = arrayType;
+    }
+    */
+    
+    private bool TryAddParameterToFunction(IUFunction Func, string Name, Type Type, ToolkitFunctionParamBase Param, 
+        PropertyFuncParam Flags) => Param.CreateParameter(Func, Name, Flags, out _);
 
     private static bool GetDelegateParameters(Delegate del, bool bIsStatic, out ParameterInfo[] result)
     {
@@ -72,26 +260,24 @@ public unsafe class UObjectFunctionFactory
             Log.Error($"{nameof(execCSharpFunction)} || Could not find the UFunction! The game will likely crash or freeze.");
             return;
         }
-        var funcName = ufunction.NamePrivate.ToString();
+        var funcName = ufunction!.NamePrivate.ToString();
         var callback = _classesStatic!.GetToolkitBlueprintFunction(Object.ClassPrivate, funcName);
         if (callback == null)
-        {
-            Log.Error($"{nameof(execCSharpFunction)} || Could not find the C# function for \"{funcName}\"");
-            return;
-        }
+            throw new Exception($"{nameof(execCSharpFunction)} || Could not find the C# function for \"{funcName}\"");
+        
         var scratch = Marshal.AllocHGlobal(ufunction.ParamSize);
+        NativeMemory.Clear((void*)scratch, (nuint)ufunction.ParamSize);
         var bIsStatic = ufunction.IsStatic();
         var invokeParamLen = ufunction.HasReturnValue() ? ufunction.ParamCount - 1 : ufunction.ParamCount;
         var invokeParams = new object[bIsStatic ? invokeParamLen : invokeParamLen + 1];
         if (!GetDelegateParameters(callback, bIsStatic, out var funcParams))
-        {
-            Log.Error($"{nameof(execCSharpFunction)} || Non-static methods must have at least one parameter for owning UObject");
-            return;
-        }
+            throw new Exception($"{nameof(execCSharpFunction)} || Non-static methods must have at least one parameter for owning UObject");
+        if (!GetToolkitParamsFromDelegateParams(funcParams, out var managedParams))
+            throw new Exception($"{nameof(execCSharpFunction)} || \"{funcName}\" || Could not construct managed parameter instances for all delegate parameters!");
+        ToolkitFunctionParamBase? managedReturn = null;
+        if (callback.Method.ReturnType != typeof(void) && !TryGetToolkitParam(callback.Method.ReturnType, out managedReturn))
+            throw new Exception($"{nameof(execCSharpFunction)} || \"{funcName}\" || Could not construct managed parameter instance for return type!");
         
-        var paramTypes = funcParams.Select(
-            x => x.ParameterType.IsByRef ? x.ParameterType.GetElementType()! : x.ParameterType)
-            .ToArray();
         var outParmOffset = Enumerable.Repeat(-1, invokeParamLen).ToArray();
         var outParmAddr = Enumerable.Repeat(nint.Zero, invokeParamLen).ToArray();
         IFProperty? returnProp = null;
@@ -119,14 +305,7 @@ public unsafe class UObjectFunctionFactory
             
             if (prop.PropertyFlags.HasFlag(EPropertyFlags.CPF_OutParm))
                 outParmAddr[index] = Frame.MostRecentPropertyAddress;
-            
-            if (!CopyToCSharpParam!.TryGetValue(paramTypes[index], out var cb))
-            {
-                Log.Error($"{nameof(execCSharpFunction)} || No copy to parameter method for \"{paramTypes[index].FullName}\" is available");
-                Marshal.FreeHGlobal(scratch);
-                return;
-            }
-            invokeParams[bIsStatic ? index : index + 1] = cb(ptr);
+            invokeParams[bIsStatic ? index : index + 1] = managedParams[index].CopyToCSharpParam(ptr);
         }
         if (Frame.Code != nint.Zero) Frame.Code++;
         if (!bIsStatic)
@@ -142,19 +321,9 @@ public unsafe class UObjectFunctionFactory
         // Copy by-reference parameters
         for (var i = 0; i < invokeParamLen; i++)
         {
-            if (outParmOffset[i] != -1)
-            {
-                if (TypeToFuncParam!.TryGetValue(paramTypes[i], out var cb3))
-                {
-                    cb3(outParmAddr[i], invokeParams[bIsStatic ? i : i + 1]);
-                }
-                else
-                {
-                    Log.Error($"{nameof(execCSharpFunction)} || No copy to out parameter value type \"{paramTypes[i].FullName}\" is available");
-                    Marshal.FreeHGlobal(scratch);
-                    return;
-                }
-            }
+            var currParam = invokeParams[bIsStatic ? i : i + 1];
+            if (outParmOffset[i] != -1) managedParams[i].TypeToFuncParam(outParmAddr[i], currParam);
+            else managedParams[i].FreeParam(currParam);
         }
         
         // Return value
@@ -163,8 +332,7 @@ public unsafe class UObjectFunctionFactory
             Marshal.FreeHGlobal(scratch);
             return;
         }
-        if (TypeToFuncParam!.TryGetValue(callback.Method.ReturnType, out var cb2)) cb2(returnValue, result!);
-        else Log.Error($"{nameof(execCSharpFunction)} || No copy to return value type \"{callback.Method.ReturnType.FullName}\" is available");
+        managedReturn!.TypeToFuncParam(returnValue, result!);
         Marshal.FreeHGlobal(scratch);
     }
     
@@ -226,16 +394,37 @@ public unsafe class UObjectFunctionFactory
                 return false;          
             }   
         }
-        foreach (var param in delegateParams)
+
+        if (!GetToolkitParamsFromDelegateParams(delegateParams, out var managedParams))
         {
-            var paramFlags = param.ParameterType.IsByRef ? PropertyFuncParam.RefParam : PropertyFuncParam.None;
-            var paramType = param.ParameterType.IsByRef ? param.ParameterType.GetElementType() : param.ParameterType;
-            if (!TryAddParameterToFunction(newFunc, param.Name, paramType, paramFlags)) 
-                return false;   
-        }
-        if (Delegate.Method.ReturnType != typeof(void)
-            && !TryAddParameterToFunction(newFunc, "ReturnValue", Delegate.Method.ReturnType, PropertyFuncParam.Return))
+            Log.Error($"{nameof(AddBlueprintMethod)} || \"{Name}\" || Could not construct managed parameter instances for all delegate parameters!");
             return false;
+        }
+        ToolkitFunctionParamBase? managedReturn = null;
+        var bHasReturn = Delegate.Method.ReturnType != typeof(void);
+        if (bHasReturn && !TryGetToolkitParam(Delegate.Method.ReturnType, out managedReturn))
+        {
+            Log.Error($"{nameof(AddBlueprintMethod)} || \"{Name}\" || Could not construct managed parameter instance for return type!");
+            return false;
+        }
+        
+        foreach (var (delParam, manageParam) in delegateParams.Zip(managedParams))
+        {
+            var delParamFlags = delParam.ParameterType.IsByRef ? PropertyFuncParam.RefParam : PropertyFuncParam.None;
+            var delParamType = delParam.ParameterType.IsByRef ? delParam.ParameterType.GetElementType() : delParam.ParameterType;
+            if (!TryAddParameterToFunction(newFunc, delParam.Name, delParamType, manageParam, delParamFlags))
+            {
+                Log.Error($"{nameof(AddBlueprintMethod)} || \"{Name}\" || {nameof(TryAddParameterToFunction)} failed on parameter \"{delParam.Name}\"");
+                return false;
+            }
+        }
+
+        if (bHasReturn && !TryAddParameterToFunction(
+                newFunc, "ReturnValue", Delegate.Method.ReturnType, managedReturn, PropertyFuncParam.Return))
+        {
+            Log.Error($"{nameof(AddBlueprintMethod)} || \"{Name}\" || {nameof(TryAddParameterToFunction)} failed on return param");
+            return false;
+        }
         
         // Setup properties
         newFunc.FunctionFlags = EFunctionFlags.FUNC_Final | EFunctionFlags.FUNC_Native | EFunctionFlags.FUNC_Public | EFunctionFlags.FUNC_BlueprintCallable;
@@ -291,77 +480,83 @@ public unsafe class UObjectFunctionFactory
 
     public void CallRegisterBlueprintMethods() => RegisterBlueprintMethods.Register();
 
-    internal UObjectFunctionFactory(UnrealClasses classes, IUnrealFactory factory, BasePropertyFactory propertyFactory,
-        IRegisterBlueprintMethods registerBlueprintMethods)
+    private static Dictionary<Type, ToolkitFunctionParamBase> FixedTypeToToolkitParamKey;
+
+    private static bool GetToolkitParamsFromDelegateParams(ParameterInfo[] paramInfos, out List<ToolkitFunctionParamBase> paramClasses)
+    {
+        paramClasses = [];
+        foreach (var paramInfo in paramInfos)
+        {
+            var paramType = paramInfo.ParameterType.IsByRef ? paramInfo.ParameterType.GetElementType() : paramInfo.ParameterType;
+            if (!TryGetToolkitParam(paramType, out var funcParam)) return false;
+            paramClasses.Add(funcParam!);
+        }
+        return true;
+    }
+
+    private static bool TryGetToolkitParam(Type type, out ToolkitFunctionParamBase? param)
+    {
+        if (FixedTypeToToolkitParamKey.TryGetValue(type, out param)) return true;
+        var firstCh = type.Name.Length >= 1 ? type.Name[0] : '\0';
+        // Check struct type
+        if (firstCh == 'F' && type is { IsClass: false, IsInterface: false })
+        {
+            param = new ToolkitFunctionParamStruct(type);
+            return true;
+        }
+        // Check object type
+        if ((firstCh == 'U' && type is { IsPointer: false, IsClass: false, IsInterface: false }) || type == typeof(IUObject))
+        {
+            param = new ToolkitFunctionParamObject(type);
+            return true;
+        }
+        // Check enum type
+        if (firstCh == 'E')
+        {
+            return false;   
+        }
+
+        if (type == typeof(IUClass))
+        {
+            param = new ToolkitFunctionParamClass();
+            return true;
+        }
+        // Check array type
+        // Check map type
+        return false;
+    }
+
+    internal UObjectFunctionFactory(UnrealClasses classes, IUnrealFactory factory, IUnrealMemory memory,
+        BasePropertyFactory propertyFactory, IRegisterBlueprintMethods registerBlueprintMethods)
     {
         Project.Scans.AddScan("GNatives", x => GNatives = x);
         Factory = factory;
         _factoryStatic = Factory;
         Classes = classes;
         _classesStatic = Classes;
+        Memory = memory;
+        _memoryStatic = Memory;
         PropertyFactory = propertyFactory;
         RegisterBlueprintMethods = registerBlueprintMethods;
         
         _FFrame_StepExplicitProperty = new();
-        
-        CopyToCSharpParam = new()
-        {
-            { typeof(sbyte), x => *(sbyte*)x },
-            { typeof(short), x => *(short*)x },
-            { typeof(int), x => *(int*)x },
-            { typeof(long), x => *(long*)x },
-            { typeof(byte), x => *(byte*)x },
-            { typeof(ushort), x => *(ushort*)x },
-            { typeof(uint), x => *(uint*)x },
-            { typeof(ulong), x => *(ulong*)x },
-            { typeof(float), x => *(float*)x },
-            { typeof(double), x => *(double*)x },
-            { typeof(bool), x => *(bool*)x },
-            { typeof(FName), x => *(FName*)x },
-            /*
-            { typeof(FString), x =>
-            {
-                var str = (FString*)x;
-                str->Data.AllocatorInstance = null;
-                str->Data.ArrayNum = 0;
-                str->Data.ArrayMax = 0;
-            }},
-            */
-            { GameConfig.Instance.GetFText(), x => *(nint*)x },
-        };
-        
-        TypeToFPropertyParam = new()
-        {
-            { typeof(sbyte), Classes.AddI8Parameter },
-            { typeof(short), Classes.AddI16Parameter },
-            { typeof(int), Classes.AddI32Parameter },
-            { typeof(long), Classes.AddI64Parameter },
-            { typeof(byte), Classes.AddU8Parameter },
-            { typeof(ushort), Classes.AddU16Parameter },
-            { typeof(uint), Classes.AddU32Parameter },
-            { typeof(ulong), Classes.AddU64Parameter },
-            { typeof(float), Classes.AddF32Parameter },
-            { typeof(double), Classes.AddF64Parameter },
-            { typeof(bool), Classes.AddCBoolParameter },
-            { typeof(FName), Classes.AddNameParameter },
-            { typeof(FString), Classes.AddStringParameter },
-            { GameConfig.Instance.GetFText(), Classes.AddTextParameter },
-        };
 
-        TypeToFuncParam = new()
+        FixedTypeToToolkitParamKey = new()
         {
-            { typeof(sbyte), (ret, val) => *(byte*)ret = (byte)val },
-            { typeof(short), (ret, val) => *(short*)ret = (short)val },
-            { typeof(int), (ret, val) => *(int*)ret = (int)val },
-            { typeof(long), (ret, val) => *(long*)ret = (long)val },
-            { typeof(byte), (ret, val) => *(byte*)ret = (byte)val },
-            { typeof(ushort), (ret, val) => *(ushort*)ret = (ushort)val },
-            { typeof(uint), (ret, val) => *(uint*)ret = (uint)val },
-            { typeof(ulong), (ret, val) => *(ulong*)ret = (ulong)val },
-            { typeof(float), (ret, val) => *(float*)ret = (float)val },
-            { typeof(double), (ret, val) => *(double*)ret = (double)val },
-            { typeof(bool), (ret, val) => *(bool*)ret = (bool)val },
-            { typeof(FName), (ret, val) => *(FName*)ret = (FName)val },
+            { typeof(sbyte), new ToolkitFunctionParamSByte() },
+            { typeof(short), new ToolkitFunctionParamShort() },
+            { typeof(int), new ToolkitFunctionParamInt() },
+            { typeof(long), new ToolkitFunctionParamLong() },
+            { typeof(byte), new ToolkitFunctionParamByte() },
+            { typeof(ushort), new ToolkitFunctionParamUShort() },
+            { typeof(uint), new ToolkitFunctionParamUInt() },
+            { typeof(ulong), new ToolkitFunctionParamULong() },
+            { typeof(float), new ToolkitFunctionParamFloat() },
+            { typeof(double), new ToolkitFunctionParamDouble() },
+            { typeof(bool), new ToolkitFunctionParamCBool() },
+            { typeof(FName), new ToolkitFunctionParamName() },
+            { typeof(FString), new ToolkitFunctionParamString() },
+            { GameConfig.Instance.GetFText(), new ToolkitFunctionParamText() },
         };
     }
 }

@@ -40,4 +40,9 @@ public interface IUnrealState
     /// <param name="Engine">UEngine singleton</param>
     /// <returns>True if GEngine is available</returns>
     public bool GetGEngine(out IUEngine? Engine);
+
+    /// <summary>
+    /// Called when UGameEngine::Tick is executed
+    /// </summary>
+    Action<IUObject, float, byte> OnGameEngineTick { get; set; }
 }

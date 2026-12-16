@@ -19,3 +19,6 @@ UPackage:
 
 UStruct:
   Link: 0x288
+  
+UGameEngine:
+  Tick: 0x2b0

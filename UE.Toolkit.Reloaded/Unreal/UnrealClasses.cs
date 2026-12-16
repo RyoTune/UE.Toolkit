@@ -113,9 +113,16 @@ public unsafe class UnrealClasses : IUnrealClasses
         }
         */
     }
-    
+
+    private bool bAddedClass;
+
     internal void AddToClassList(IUClass pClass)
-        => Classes.GetOrAdd(pClass.NamePrivate.ToString(), pClass);
+    {
+        Classes.GetOrAdd(pClass.NamePrivate.ToString(), pClass);
+        if (bAddedClass || Classes.TryGetValue("Class", out _)) return;
+        bAddedClass = true;
+        AddToClassList(pClass.ClassPrivate);
+    }
 
     private IHook<ClassExtension.ExtensionConstructor> FollowThunkToGetAppropriateHook
         (nint addr, ClassExtension.ExtensionConstructor ctorHook)
@@ -469,16 +476,18 @@ public unsafe class UnrealClasses : IUnrealClasses
         => PropertyFactory.AddCBoolParameter(function, Name, ParamType, out Out);
     
     public bool AddBitBoolParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
-        => throw new NotImplementedException();
+        => PropertyFactory.AddBitBoolParameter(function, Name, ParamType, out Out);
+
+    public bool AddStructParameter(IUFunction function, string Name, PropertyFuncParam ParamType, 
+        Type CSharpType, out IFProperty? Out)
+        => PropertyFactory.AddStructParameter(function, Name, ParamType, CSharpType, out Out);
     
-    public bool AddStructParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
-        => throw new NotImplementedException();
-    
-    public bool AddObjectParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
-        => throw new NotImplementedException();
+    public bool AddObjectParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+        Type? CSharpType, out IFProperty? Out)
+        => PropertyFactory.AddObjectParameter(function, Name, ParamType, CSharpType, out Out);
     
     public bool AddClassParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
-        => throw new NotImplementedException();
+        => PropertyFactory.AddClassParameter(function, Name, ParamType, out Out);
     
     public bool AddNameParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
         => PropertyFactory.AddNameParameter(function, Name, ParamType, out Out);
@@ -729,7 +738,7 @@ public unsafe class UnrealClasses : IUnrealClasses
         UObjectTypeFactory = GameConfig.Instance.UObjectTypeFactory(this, TypeFactory);
         UObjectTypeFactory._ConstructUScriptStruct = ConstructUScriptStructImpl;
         UObjectTypeFactory._AddScriptStruct = AddScriptStruct;
-        UObjectFunctionFactory = new(this, Factory, PropertyFactory, new RegisterBlueprintMethodsIoStore());
+        UObjectFunctionFactory = new(this, Factory, Memory, PropertyFactory, new RegisterBlueprintMethodsIoStore());
         
         Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, "Link", nameof(UStruct),
             value => UStructLinkOffset = value);

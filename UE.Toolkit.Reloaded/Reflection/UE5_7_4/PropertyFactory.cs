@@ -112,15 +112,14 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
         pBoolProperty->FieldMask = Mask.FieldMask;       
     }
 
-    protected override bool CreateStructInner(
-        out IFStructProperty? NewProperty, 
-        string Name, 
+    protected override bool CreateStructInner(out IFStructProperty? NewProperty,
+        string Name,
         int Offset,
         PropertyVisibility Visibility,
+        PropertyBuilderFlags PropertyFlags,
         IUStruct? ClassReflection,
         FieldClassGlobal PropertyClass,
-        IUScriptStruct ScriptStruct
-    )
+        IUScriptStruct ScriptStruct)
     {
         NewProperty = null;
         var Alloc = Memory.Malloc(Marshal.SizeOf<FStructProperty>(), FIELD_ALIGNMENT);
@@ -132,7 +131,7 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
             var pProperty = (FProperty*)Alloc;
             pProperty->ArrayDim = 1;
             pProperty->ElementSize = ScriptStruct.PropertiesSize; // FExampleStruct mExampleField; 
-            pProperty->PropertyFlags = Flags.CreatePropertyFlags(Visibility, PropertyBuilderFlags.None);
+            pProperty->PropertyFlags = Flags.CreatePropertyFlags(Visibility, PropertyFlags);
             SetPropertyFieldDefaults(pProperty, Offset);
         }
         unsafe { ((FStructProperty*)NewProperty.Ptr)->Struct = (UScriptStruct*)ScriptStruct.Ptr; }
@@ -168,6 +167,7 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
         string Name, 
         int Offset,
         PropertyVisibility Visibility,
+        PropertyBuilderFlags PropertyFlags,
         IUStruct? ClassReflection,
         FieldClassGlobal PropertyClass,
         IUClass FieldClass
@@ -185,7 +185,7 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
             pProperty->ElementSize = Marshal.SizeOf<nint>();
             // For ObjectProperty:  UExampleClass* pExampleObject;
             // For ClassProperty:  TSubclassOf<class UExampleClass> pExampleClass;
-            pProperty->PropertyFlags = Flags.CreatePropertyFlags(Visibility, PropertyBuilderFlags.None);
+            pProperty->PropertyFlags = Flags.CreatePropertyFlags(Visibility, PropertyFlags);
             SetPropertyFieldDefaults(pProperty, Offset);
         }
         unsafe { ((FObjectProperty*)NewProperty.Ptr)->PropertyClass = (UClass*)FieldClass.Ptr; }
@@ -198,6 +198,7 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
         string Name,
         int Offset,
         PropertyVisibility Visibility,
+        PropertyBuilderFlags PropertyFlags,
         IUStruct? ClassReflection,
         FieldClassGlobal PropertyClass,
         IFProperty Inner
@@ -212,7 +213,7 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
             var pProperty = (FProperty*)Alloc;
             pProperty->ArrayDim = 1;
             pProperty->ElementSize = 0x10; // sizeof(TArray<T>)
-            pProperty->PropertyFlags = Flags.CreatePropertyFlags(Visibility, PropertyBuilderFlags.NoCtor);
+            pProperty->PropertyFlags = Flags.CreatePropertyFlags(Visibility, PropertyFlags | PropertyBuilderFlags.NoCtor);
             SetPropertyFieldDefaults(pProperty, Offset);
         }
         unsafe { ((FArrayProperty*)Alloc)->Inner = (FProperty*)Inner.Ptr; }
@@ -226,6 +227,7 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
         string Name, 
         int Offset,
         PropertyVisibility Visibility,
+        PropertyBuilderFlags PropertyFlags,
         IUStruct? ClassReflection,
         FieldClassGlobal PropertyClass,
         IFProperty Key,
@@ -242,7 +244,7 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
             var pProperty = (FProperty*)Alloc;
             pProperty->ArrayDim = 1;
             pProperty->ElementSize = 0x50; // sizeof(TMap<K, V>), usually
-            pProperty->PropertyFlags = Flags.CreatePropertyFlags(Visibility, PropertyBuilderFlags.NoCtor);
+            pProperty->PropertyFlags = Flags.CreatePropertyFlags(Visibility, PropertyFlags | PropertyBuilderFlags.NoCtor);
             SetPropertyFieldDefaults(pProperty, Offset);
         }
         unsafe { ((FMapProperty*)Alloc)->KeyProp = (FProperty*)Key.Ptr; }
@@ -258,6 +260,7 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
         string Name,
         int Offset,
         PropertyVisibility Visibility,
+        PropertyBuilderFlags PropertyFlags,
         IUStruct? ClassReflection,
         FieldClassGlobal PropertyClass,
         IUEnum Enum
@@ -272,7 +275,7 @@ public class PropertyFactory(IUnrealFactory factory, IUnrealMemory memory,
             var pProperty = (FProperty*)Alloc;
             pProperty->ArrayDim = 1;
             pProperty->ElementSize = Enum.SizeOf();
-            pProperty->PropertyFlags = Flags.CreatePropertyFlags(Visibility, PropertyBuilderFlags.NoCtor);
+            pProperty->PropertyFlags = Flags.CreatePropertyFlags(Visibility, PropertyFlags | PropertyBuilderFlags.NoCtor);
             SetPropertyFieldDefaults(pProperty, Offset);
         }
         IFProperty? ReprProp;

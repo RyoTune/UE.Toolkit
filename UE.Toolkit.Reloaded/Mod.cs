@@ -90,7 +90,7 @@ public class Mod : ModBase, IExports
         _methods = new(_factory, _memory, _classes, _objects, _hooks);
         _factory.ProcessEvent = _methods.CallProcessEvent;
         _factory.CreateReturnParam = _methods.CreateReturnParam;
-        _state = new(_factory, _classes);
+        _state = new(_factory, _classes, _objects, _hooks);
         _spawning = new(_classes, _factory, _state, _objects, _strings);
         _classes.SetSpawningSingleton(_spawning);
         _writer = new(_objects, _tables, _memory, _classes, _factory);

@@ -21,3 +21,6 @@ UPackage:
 
 UStruct: 
   Link: 0x2e0
+  
+UGaneEngine:
+  Tick: 0x308

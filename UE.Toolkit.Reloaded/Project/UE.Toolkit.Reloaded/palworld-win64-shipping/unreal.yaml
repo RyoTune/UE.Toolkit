@@ -21,3 +21,6 @@ UPackage:
 
 UStruct:
   Link: 0x2c8
+  
+UGameEngine:
+  Tick: 0x2f0
