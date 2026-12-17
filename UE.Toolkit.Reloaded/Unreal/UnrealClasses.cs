@@ -499,10 +499,14 @@ public unsafe class UnrealClasses : IUnrealClasses
         => PropertyFactory.AddTextParameter(function, Name, ParamType, out Out);
     
     public bool AddArrayParameter(IUFunction function, string Name, PropertyFuncParam ParamType, IFProperty Inner, out IFProperty? Out)
-        => throw new NotImplementedException();
+        => PropertyFactory.AddArrayParameter(function, Name, ParamType, Inner, out Out);
     
     public bool AddMapParameter(IUFunction function, string Name, PropertyFuncParam ParamType, IFProperty Key, IFProperty Value, out IFProperty? Out)
-        => throw new NotImplementedException();
+        => PropertyFactory.AddMapParameter(function, Name, ParamType, Key, Value, out Out);
+
+    public bool AddEnumParameter(IUFunction function, string Name, PropertyFuncParam ParamType, Type CSharpType,
+        out IFProperty? Out)
+        => PropertyFactory.AddEnumParameter(function, Name, ParamType, CSharpType, out Out);
     
     #endregion
 

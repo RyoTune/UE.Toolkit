@@ -32,6 +32,8 @@ public unsafe class UObjectFunctionFactory
         public abstract bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out);
 
+        public abstract bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out);
+
         public abstract void TypeToFuncParam(nint ptr, object obj);
 
         public virtual void FreeParam(object obj) {}
@@ -50,66 +52,103 @@ public unsafe class UObjectFunctionFactory
     {
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out) => _classesStatic!.AddI8Parameter(function, Name, ParamType, out Out);
+
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => _classesStatic!.AddI8Property(Name, Offset, out Out);
     }
     
     private class ToolkitFunctionParamShort : ToolkitFunctionParamBaseCopy<short>
     {
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out) => _classesStatic!.AddI16Parameter(function, Name, ParamType, out Out);
+        
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => _classesStatic!.AddI16Property(Name, Offset, out Out);
     }
     
     private class ToolkitFunctionParamInt : ToolkitFunctionParamBaseCopy<int>
     {
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out) => _classesStatic!.AddI32Parameter(function, Name, ParamType, out Out);
+        
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => _classesStatic!.AddI32Property(Name, Offset, out Out);
     }
     
     private class ToolkitFunctionParamLong : ToolkitFunctionParamBaseCopy<long>
     {
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out) => _classesStatic!.AddI64Parameter(function, Name, ParamType, out Out);
+        
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => _classesStatic!.AddI64Property(Name, Offset, out Out);
     }
     
     private class ToolkitFunctionParamByte : ToolkitFunctionParamBaseCopy<byte>
     {
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out) => _classesStatic!.AddU8Parameter(function, Name, ParamType, out Out);
+        
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => _classesStatic!.AddU8Property(Name, Offset, out Out);
     }
     
     private class ToolkitFunctionParamUShort : ToolkitFunctionParamBaseCopy<ushort>
     {
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out) => _classesStatic!.AddU16Parameter(function, Name, ParamType, out Out);
+        
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => _classesStatic!.AddU16Property(Name, Offset, out Out);
     }
     
     private class ToolkitFunctionParamUInt : ToolkitFunctionParamBaseCopy<uint>
     {
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out) => _classesStatic!.AddU32Parameter(function, Name, ParamType, out Out);
+        
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => _classesStatic!.AddU32Property(Name, Offset, out Out);
     }
     
     private class ToolkitFunctionParamULong : ToolkitFunctionParamBaseCopy<ulong>
     {
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out) => _classesStatic!.AddU64Parameter(function, Name, ParamType, out Out);
+        
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => _classesStatic!.AddU64Property(Name, Offset, out Out);
     }
     
     private class ToolkitFunctionParamFloat : ToolkitFunctionParamBaseCopy<float>
     {
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out) => _classesStatic!.AddF32Parameter(function, Name, ParamType, out Out);
+        
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => _classesStatic!.AddF32Property(Name, Offset, out Out);
     }
     
     private class ToolkitFunctionParamDouble : ToolkitFunctionParamBaseCopy<double>
     {
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out) => _classesStatic!.AddF64Parameter(function, Name, ParamType, out Out);
+        
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => _classesStatic!.AddF64Property(Name, Offset, out Out);
     }
     
     private class ToolkitFunctionParamCBool : ToolkitFunctionParamBaseCopy<bool>
     {
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out) => _classesStatic!.AddCBoolParameter(function, Name, ParamType, out Out);
+
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+        {
+            var result = _classesStatic!.AddCBoolProperty(Name, Offset, out var cOut);
+            Out = cOut;
+            return result;
+        }
     }
 
     private class ToolkitFunctionParamBitBool(int bit) : ToolkitFunctionParamBase
@@ -121,6 +160,13 @@ public unsafe class UObjectFunctionFactory
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType, out IFProperty? Out)
             => _classesStatic!.AddBitBoolParameter(function, Name, ParamType, out Out);
         
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+        {
+            var result = _classesStatic!.AddBitBoolProperty(Name, Offset, Bit, out var cOut);
+            Out = cOut;
+            return result;
+        }
+        
         public override void TypeToFuncParam(nint ret, object val) 
             => *(byte*)ret = (byte)(((bool)val ? 1 << Bit : 0) | *(byte*)ret & ~(1 << Bit));
     }
@@ -129,6 +175,9 @@ public unsafe class UObjectFunctionFactory
     {
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out) => _classesStatic!.AddNameParameter(function, Name, ParamType, out Out);
+        
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => _classesStatic!.AddNameProperty(Name, Offset, out Out);
     }
 
     private class ToolkitFunctionParamString : ToolkitFunctionParamBaseCopy<FString>
@@ -136,52 +185,72 @@ public unsafe class UObjectFunctionFactory
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out) => _classesStatic!.AddStringParameter(function, Name, ParamType, out Out);
         
-        public override void FreeParam(object obj) => _memoryStatic!.Free((nint)((FString)obj).Data.AllocatorInstance);
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => _classesStatic!.AddStringProperty(Name, Offset, out Out);
+
+        public override void FreeParam(object obj)
+        {
+            var pAlloc = ((FString)obj).Data.AllocatorInstance;
+            if (pAlloc != null) _memoryStatic!.Free((nint)pAlloc);
+        }
     }
     
     private class ToolkitFunctionParamText : ToolkitFunctionParamBaseCopy<nint>
     {
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out) => _classesStatic!.AddTextParameter(function, Name, ParamType, out Out);
+        
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => _classesStatic!.AddTextProperty(Name, Offset, out Out);
     }
-    
-    // For handling cases where a struct function parameter is passed by-value
-    private class ToolkitFunctionParamStruct(Type structType, Action<object>? freeCb = null) : ToolkitFunctionParamBase
+
+    private abstract class ToolkitFunctionParamByValueType(Type valueType) : ToolkitFunctionParamBase
     {
-        private Type StructType { get; } = structType;
+        protected Type ValueType { get; } = valueType;
+        
+        protected int _sizeOf = -1;
 
-        private Action<object>? FreeCb { get; } = freeCb;
-
-        private int _sizeOf = -1;
-
-        private int SizeOf
+        protected virtual int SizeOf
         {
             get
             {
                 // Must be the same SizeOf as what we pass into type reflection
-                if (_sizeOf == -1) _sizeOf = Marshal.SizeOf(StructType);
+                if (_sizeOf == -1) _sizeOf = Marshal.SizeOf(ValueType);
                 return _sizeOf;
             }
         }
-
+        
         public override object CopyToCSharpParam(nint ptr)
         {
-            var instance = Activator.CreateInstance(StructType)!;
+            var instance = Activator.CreateInstance(ValueType)!;
             var handle = GCHandle.Alloc(instance, GCHandleType.Pinned);
             NativeMemory.Copy((void*)ptr, (void*)handle.AddrOfPinnedObject(), (nuint)SizeOf);
             handle.Free();
             return instance;
         }
 
-        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
-            out IFProperty? Out)
-            => _classesStatic!.AddStructParameter(function, Name, ParamType, StructType, out Out);
-
         public override void TypeToFuncParam(nint ptr, object obj)
         {
             var handle = GCHandle.Alloc(obj, GCHandleType.Pinned);
             NativeMemory.Copy((void*)handle.AddrOfPinnedObject(), (void*)ptr, (nuint)SizeOf);
-            handle.Free();           
+            handle.Free();
+        }
+    }
+    
+    // For handling cases where a struct function parameter is passed by-value
+    private class ToolkitFunctionParamStruct(Type structType, Action<object>? freeCb = null) : ToolkitFunctionParamByValueType(structType)
+    {
+        private Action<object>? FreeCb { get; } = freeCb;
+
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out)
+            => _classesStatic!.AddStructParameter(function, Name, ParamType, ValueType, out Out);
+
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+        {
+            var result = _classesStatic!.AddStructProperty(Name, ValueType.Name, Offset, out var cOut);
+            Out = cOut;
+            return result;
         }
 
         public override void FreeParam(object obj) => FreeCb?.Invoke(obj);
@@ -198,6 +267,13 @@ public unsafe class UObjectFunctionFactory
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
             out IFProperty? Out) => _classesStatic!.AddObjectParameter(function, Name, ParamType,
             ObjectType, out Out);
+        
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+        {
+            var result = _classesStatic!.AddObjectProperty(Name, ObjectType.Name, Offset, out var cOut);
+            Out = cOut;
+            return result;
+        }
 
         public override void TypeToFuncParam(nint ptr, object obj)
         {
@@ -216,15 +292,131 @@ public unsafe class UObjectFunctionFactory
             => ObjectType != null ? *(nint*)ptr : _factoryStatic!.CreateUClass(*(nint*)ptr);
 
         public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
-            out IFProperty? Out) => _classesStatic!.AddClassParameter(function, Name, ParamType, out Out);   
+            out IFProperty? Out) => _classesStatic!.AddClassParameter(function, Name, ParamType, out Out);
+
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => throw new NotSupportedException();
     }
 
-    /*
-    private class ToolkitFunctionParamArray(Type arrayType) : ToolkitFunctionParamBase
+    private abstract class ToolkitFunctionParamBaseWithGenerics : ToolkitFunctionParamBase
+    {
+        protected bool CreateUnlinkedProperty(Type type, string name, int offset, out IFProperty? Out)
+        {
+            Out = null;
+            if (!TryGetToolkitParam(type, out var innerParam)) return false;
+            return innerParam!.CreateUnlinkedProperty("Inner", 0, out Out);
+        }
+    }
+
+    private class ToolkitFunctionParamArray(Type arrayType) : ToolkitFunctionParamBaseWithGenerics
     {
         private Type ArrayType { get; } = arrayType;
+        
+        public override object CopyToCSharpParam(nint ptr)
+        {
+            var instance = Activator.CreateInstance(ArrayType)!;
+            var handle = GCHandle.Alloc(instance, GCHandleType.Pinned);
+            NativeMemory.Copy((void*)ptr, (void*)handle.AddrOfPinnedObject(), (nuint)sizeof(TArray<byte>));
+            handle.Free();
+            return instance;
+        }
+
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out)
+        {
+            Out = null;
+            if (!CreateUnlinkedProperty(ArrayType.GetGenericArguments()[0], "Inner", 0, out var InnerProp))
+                return false;
+            return _classesStatic!.AddArrayParameter(function, Name, ParamType, InnerProp!, out Out);
+        }
+
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => throw new NotSupportedException(); // TODO: Support nested arrays 
+
+        public override void TypeToFuncParam(nint ptr, object obj)
+        {
+            var handle = GCHandle.Alloc(obj, GCHandleType.Pinned);
+            NativeMemory.Copy((void*)handle.AddrOfPinnedObject(), (void*)ptr, (nuint)sizeof(TArray<byte>));
+            handle.Free();
+        }
+
+        public override void FreeParam(object obj)
+        {
+            var handle = GCHandle.Alloc(obj, GCHandleType.Pinned);
+            var pAlloc = ((TArray<byte>*)handle.AddrOfPinnedObject())->AllocatorInstance;
+            if (pAlloc != null) _memoryStatic!.Free((nint)pAlloc);
+            handle.Free();
+        }
     }
-    */
+    
+    private class ToolkitFunctionParamMap(Type arrayType) : ToolkitFunctionParamBaseWithGenerics
+    {
+        private Type MapType { get; } = arrayType;
+        
+        public override object CopyToCSharpParam(nint ptr)
+        {
+            var instance = Activator.CreateInstance(MapType)!;
+            var handle = GCHandle.Alloc(instance, GCHandleType.Pinned);
+            NativeMemory.Copy((void*)ptr, (void*)handle.AddrOfPinnedObject(), (nuint)sizeof(TMapDefaultLayout<byte, byte>));
+            handle.Free();
+            return instance;
+        }
+
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out)
+        {
+            Out = null;
+            if (!CreateUnlinkedProperty(MapType.GetGenericArguments()[0], "Key", 0, out var KeyProp))
+                return false;
+            var offsetOfValue = KeyProp!.ElementSize;
+            if (!CreateUnlinkedProperty(MapType.GetGenericArguments()[1], "Value", offsetOfValue, out var ValueProp))
+                return false;
+            return _classesStatic!.AddMapParameter(function, Name, ParamType, KeyProp!, ValueProp!, out Out);
+        }
+
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+            => throw new NotSupportedException(); // TODO: Support nested maps
+
+        public override void TypeToFuncParam(nint ptr, object obj)
+        {
+            var handle = GCHandle.Alloc(obj, GCHandleType.Pinned);
+            NativeMemory.Copy((void*)handle.AddrOfPinnedObject(), (void*)ptr, (nuint)sizeof(TMapDefaultLayout<byte, byte>));
+            handle.Free();
+        }
+
+        public override void FreeParam(object obj)
+        {
+            var handle = GCHandle.Alloc(obj, GCHandleType.Pinned);
+            var disposer = (TMapDisposeHelper*)handle.AddrOfPinnedObject();
+            disposer->Dispose(_memoryStatic!);
+            handle.Free();
+        }
+    }
+    
+    private class ToolkitFunctionParamEnum(Type enumType) : ToolkitFunctionParamByValueType(enumType)
+    {
+        
+        protected override int SizeOf
+        {
+            get
+            {
+                // Must be the same SizeOf as what we pass into type reflection
+                if (_sizeOf == -1) _sizeOf = Marshal.SizeOf(Enum.GetUnderlyingType(ValueType));
+                return _sizeOf;
+            }
+        }
+        
+        public override bool CreateParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
+            out IFProperty? Out)
+            => _classesStatic!.AddEnumParameter(function, Name, ParamType, ValueType, out Out);
+
+        public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
+        {
+            var result = _classesStatic!.AddEnumProperty(Name, ValueType.Name, Offset, out var cOut);
+            Out = cOut;
+            return result;
+        }
+    }
     
     private bool TryAddParameterToFunction(IUFunction Func, string Name, Type Type, ToolkitFunctionParamBase Param, 
         PropertyFuncParam Flags) => Param.CreateParameter(Func, Name, Flags, out _);
@@ -277,6 +469,8 @@ public unsafe class UObjectFunctionFactory
         ToolkitFunctionParamBase? managedReturn = null;
         if (callback.Method.ReturnType != typeof(void) && !TryGetToolkitParam(callback.Method.ReturnType, out managedReturn))
             throw new Exception($"{nameof(execCSharpFunction)} || \"{funcName}\" || Could not construct managed parameter instance for return type!");
+        var funcAttribs = funcParams.Select(x =>
+            x.GetCustomAttribute<UParamAttribute>()?.FunctionParam ?? FunctionParam.None).ToList();
         
         var outParmOffset = Enumerable.Repeat(-1, invokeParamLen).ToArray();
         var outParmAddr = Enumerable.Repeat(nint.Zero, invokeParamLen).ToArray();
@@ -323,7 +517,11 @@ public unsafe class UObjectFunctionFactory
         {
             var currParam = invokeParams[bIsStatic ? i : i + 1];
             if (outParmOffset[i] != -1) managedParams[i].TypeToFuncParam(outParmAddr[i], currParam);
-            else managedParams[i].FreeParam(currParam);
+            else
+            {
+                if (!funcAttribs[i].HasFlag(FunctionParam.SuppressDispose))
+                    managedParams[i].FreeParam(currParam);   
+            }
         }
         
         // Return value
@@ -373,8 +571,8 @@ public unsafe class UObjectFunctionFactory
         PropertyFactory.LinkToFunctionList(newFunc, parentClass);
         
         // Add parameters
-        var attrib = Delegate.Method.GetCustomAttribute(typeof(UFunctionAttribute));
-        var flags = ((UFunctionAttribute)attrib)?.PropertyFunction ?? PropertyFunction.None;
+        var attrib = Delegate.Method.GetCustomAttribute<UFunctionAttribute>();
+        var flags = attrib?.PropertyFunction ?? PropertyFunction.None;
         if (!GetDelegateParameters(Delegate, 
                 attrib != null && flags.HasFlag(PropertyFunction.Static), 
                 out var delegateParams))
@@ -513,16 +711,28 @@ public unsafe class UObjectFunctionFactory
         // Check enum type
         if (firstCh == 'E')
         {
-            return false;   
+            param = new ToolkitFunctionParamEnum(type);
+            return true;
         }
-
         if (type == typeof(IUClass))
         {
             param = new ToolkitFunctionParamClass();
             return true;
         }
         // Check array type
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(TArray<>))
+        {
+            param = new ToolkitFunctionParamArray(type);
+            return true;
+        }
         // Check map type
+        if (type.IsGenericType && (
+                type.GetGenericTypeDefinition() == typeof(TMap<,>) || 
+                type.GetGenericTypeDefinition() == typeof(TMapDefaultLayout<,>)))
+        {
+            param = new ToolkitFunctionParamMap(type);
+            return true;
+        }
         return false;
     }
 

@@ -1064,6 +1064,15 @@ public interface IUnrealClasses : IUnrealClassesInternal, ITypeReflection
     /// <returns>True if the parameter was added successfully.</returns>
     public bool AddMapParameter(IUFunction function, string Name, PropertyFuncParam ParamType, IFProperty Key, IFProperty Value, out IFProperty? Out);
     
+    /// <summary>
+    /// Adds an Enum as a parameter to a function. Intended for inserting parameters to a new blueprint function.
+    /// </summary>
+    /// <param name="function">The target function</param>
+    /// <param name="Name">Name of the parameter</param>
+    /// <param name="ParamType">Parameter settings</param>
+    /// <returns>True if the parameter was added successfully.</returns>
+    public bool AddEnumParameter(IUFunction function, string Name, PropertyFuncParam ParamType, Type CSharpType, out IFProperty? Out);
+    
     #endregion 
     /// <summary>
     /// Prevents FObjectInitializer::InitProperties from overwriting the uninitialized value at a field. Used in cases where the
