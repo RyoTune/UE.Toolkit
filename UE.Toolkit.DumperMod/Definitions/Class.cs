@@ -24,7 +24,7 @@ public class ClassFactory(Context context, ObjectType objectType, IUClass uclass
         var propClass = new PropertyClassFactory(Context).ResolveProperties(uclass.PropertyLink, superSize);
         var propStruct = new PropertyStructFactory(Context).ResolveProperties(uclass.PropertyLink, superSize);
 
-        var functions = Mod.Config.DumpFunctions ? new FunctionFactory(Context).ResolveFunctions(uclass) : [];
+        var functions = Mod.Config.DumpFunctions ? new FunctionFactory(Context).ResolveFunctions(uclass, propClass) : [];
         Context.Registry.Structs[innerName] =
             new ClassDefinition(innerName, displayName, size, alignment, propClass, propStruct, functions, superName);
     }

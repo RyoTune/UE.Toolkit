@@ -26,6 +26,24 @@ public unsafe struct TMap<InKeyType, InValueType>
     // public int NumFreeIndices;
     
     // From TSet (probably)
+    
+}
+
+/// <summary>
+///  TMap variant to use if you're storing it by-value. This prevents the rest of the TMap from getting cut off
+///  when copying. Usually it's better off to use TMap<InKeyType, InValueType>* instead.
+/// </summary>
+/// <typeparam name="InKeyType">Map key type</typeparam>
+/// <typeparam name="InValueType">Value key type</typeparam>
+[StructLayout(LayoutKind.Sequential, Size = 0x50)]
+public unsafe struct TMapDefaultLayout<InKeyType, InValueType>
+    where InKeyType : unmanaged
+    where InValueType : unmanaged
+{
+    // From TArray
+    public TMapElement<InKeyType, InValueType>* Elements; // Data
+    public int MapNum; // ArrayNum
+    public int MapMax; // ArrayMax
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -263,6 +281,24 @@ public class TMapElementAccessorEnumerator<TElemKey, TElemValue> : IEnumerator<P
     public void Dispose() { }
     public unsafe bool MoveNext() => ++Position < Self->ArrayNum;
     public void Reset() => Position = -1;
+}
+
+/// <summary>
+/// Utility struct for freeing an unmanaged TMap. Used to free pointers in Map parameter for custom BP functions.
+/// </summary>
+[StructLayout(LayoutKind.Explicit, Size = 0x50)]
+public unsafe struct TMapDisposeHelper
+{
+    [FieldOffset(0x0)] public nint Elements;
+    [FieldOffset(0x20)] public nint BitArray;
+    [FieldOffset(0x40)] public nint Hashes;
+    
+    public void Dispose(IUnrealMemoryInternal Memory)
+    {
+        if (Elements != nint.Zero) Memory.Free(Elements);
+        if (BitArray != nint.Zero) Memory.Free(BitArray);
+        if (Hashes != nint.Zero) Memory.Free(Hashes);
+    }
 }
 
 /// <summary>

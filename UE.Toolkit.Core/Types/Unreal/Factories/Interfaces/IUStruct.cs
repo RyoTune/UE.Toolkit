@@ -10,11 +10,13 @@ public interface IUStruct : IUObject
     
     IEnumerable<IFField> ChildProperties { get; }
     
-    int PropertiesSize { get; }
+    int PropertiesSize { get; set; }
     
-    int MinAlignment { get; }
+    int MinAlignment { get; set; }
     
     TArray<byte> Script { get; }
+    
+    Ptr<TArray<byte>> pScript { get; }
     
     IEnumerable<IFProperty> PropertyLink { get; }
     

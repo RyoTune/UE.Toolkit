@@ -20,7 +20,7 @@ public class PropertyStructDefinition(string name, int size, int offset, Func<st
 }
 
 public class PropertyClassDefinition(string name, string rawName, int size, int offset, Func<string> propTypeName,
-    Func<string, string, string> accessor, Func<string, string, string>? mutator) 
+    Func<string, string, string> accessor, Func<string, string, string>? mutator, bool isNullable) 
     : BasePropertyDefintion(name, size, offset, propTypeName)
 {
     private string RawName => rawName;
@@ -32,7 +32,7 @@ public class PropertyClassDefinition(string name, string rawName, int size, int 
         var propName = Name;
         if (propName == "Inner") propName += "_";
         var sb = new StringBuilder();
-        sb.AppendLine($"\tpublic unsafe {PropTypeName()} {propName}");
+        sb.AppendLine($"\tpublic unsafe {PropTypeName()}{(isNullable ? "?" : string.Empty)} {propName}");
         sb.AppendLine("\t{");
         sb.AppendLine($"\t\t{Accessor(Name, RawName)}");
         if (Mutator != null) sb.AppendLine($"\t\t{Mutator(Name, RawName)}");
@@ -57,8 +57,18 @@ public abstract class BasePropertyFactory(Context context)
             if (!AllowGenerationForProperty(prop)) continue;
             var newProp = ResolveProperty(prop);
             if (newProp == null) continue;
-            var numSameName = props.Count(x => x.Name.StartsWith(newProp.Name)); // Compare against sanitized name, since that's what props are using.
-            if (numSameName > 0) newProp.Name = $"{newProp.Name}_{numSameName + 1}";
+            var duplicateNames = props.Count(x => x.Name == newProp.Name);
+            // PropName, PropName_1, PropName_2 etc.
+            if (duplicateNames > 0)
+            {
+                var targetName = $"{newProp.Name}_{duplicateNames}";
+                while (props.Exists(x => x.Name == targetName))
+                {
+                    duplicateNames++;
+                    targetName = $"{newProp.Name}_{duplicateNames}";
+                }
+                newProp.Name = targetName;
+            }
             props.Add(newProp);
         }
 
@@ -287,7 +297,7 @@ public class PropertyClassFactory(Context context) : BasePropertyFactory(context
                 };
             case "ObjectProperty" or "ClassProperty" or "ClassPtrProperty":
                 return (_, raw) =>
-                    $"get => new(Inner.GetFactory().CreateUObject(*(nint*)(Inner.Ptr + GetFieldOffset(\"{raw}\"))));";
+                    $"get => *(nint*)(Inner.Ptr + GetFieldOffset(\"{raw}\")) != nint.Zero ? new(Inner.GetFactory().CreateUObject(*(nint*)(Inner.Ptr + GetFieldOffset(\"{raw}\")))) : null;";
             default:
                 return (_, _) => $"get => throw new NotSupportedException(\"!! GET TODO {className} !!\");";
         }  
@@ -317,16 +327,10 @@ public class PropertyClassFactory(Context context) : BasePropertyFactory(context
                     false => (param, raw) => $"set => *(byte*)(Inner.Ptr + GetFieldOffset(\"{raw}\")) ^= (byte)(Convert.ToByte({param} != value) * {BoolProp.FieldMask});"
                 };
             case "ObjectProperty" or "ClassProperty" or "ClassPtrProperty":
-                return (_, raw) => $"set => *(nint*)(Inner.Ptr + GetFieldOffset(\"{raw}\")) = value.Inner.Ptr;";
+                return (_, raw) => $"set => *(nint*)(Inner.Ptr + GetFieldOffset(\"{raw}\")) = value?.Inner.Ptr ?? nint.Zero;";
             default:
                 return (_, _) => $"set => throw new NotSupportedException(\"!! SET TODO {className} !!\");";
         }
-    }
-
-    private Func<string> GetClassPropTypenameManaged(IUClass classPropClass)
-    {
-        var classPropType = classPropClass != null ? classPropClass.NamePrivate.ToString() : "UClass";
-        return () => Builtins.SanitizeName(context.Registry.Structs.TryGetValue(classPropType, out var knownStruct) ? $"{knownStruct.DisplayName}" : classPropType);
     }
 
     private Func<string>? GetPropTypenameClass(IFProperty prop)
@@ -341,7 +345,7 @@ public class PropertyClassFactory(Context context) : BasePropertyFactory(context
                 or "MulticastInlineDelegateProperty" or "MulticastSparseDelegateProperty":
                 return () => GetPropTypenameStruct(prop, true)() + "*";
             case "ClassProperty" or "ClassPtrProperty":
-                return GetClassPropTypenameManaged(context.Factory.Cast<IFClassProperty>(prop).MetaClass);
+                return () => "UClass";
             case "ObjectProperty":
                 var propClass = context.Factory.Cast<IFObjectProperty>(prop).PropertyClass;
                 if (propClass.Ptr == nint.Zero)
@@ -362,7 +366,7 @@ public class PropertyClassFactory(Context context) : BasePropertyFactory(context
         switch (className)
         {
             case "ClassProperty" or "ClassPtrProperty":
-                return GetClassPropTypenameManaged(context.Factory.Cast<IFClassProperty>(prop).MetaClass);
+                return () => "UClass";
             case "ObjectProperty":
                 var propClass = context.Factory.Cast<IFObjectProperty>(prop).PropertyClass;
                 if (propClass.Ptr == nint.Zero)
@@ -385,6 +389,6 @@ public class PropertyClassFactory(Context context) : BasePropertyFactory(context
         if (propTypename == null) return null;
         var getAccessor = GetPropAccessor(prop, propTypename);
         var getMutator = GetPropMutator(prop, propTypename);
-        return new PropertyClassDefinition(name, prop.NamePrivate, size, offset, propTypename, getAccessor, getMutator);
+        return new PropertyClassDefinition(name, prop.NamePrivate, size, offset, propTypename, getAccessor, getMutator, Builtins.IsNullableProperty(prop));
     }
 }

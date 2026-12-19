@@ -82,11 +82,11 @@ internal class FMallocBinned2 : IFMalloc
         Ptr = _Ptr;
         Hooks = _Hooks;
         
-        Project.Inis.UsingSetting<uint>(Constants.UnrealIniId, nameof(Malloc), nameof(FMallocBinned2), value => _MallocOffset = value);
-        Project.Inis.UsingSetting<uint>(Constants.UnrealIniId, nameof(Realloc), nameof(FMallocBinned2), value => _ReallocOffset = value);
-        Project.Inis.UsingSetting<uint>(Constants.UnrealIniId, nameof(Free), nameof(FMallocBinned2), value => _FreeOffset = value);
-        Project.Inis.UsingSetting<uint>(Constants.UnrealIniId, nameof(GetAllocSize), nameof(FMallocBinned2), value => _GetAllocSizeOffset = value);
-        Project.Inis.UsingSetting<uint>(Constants.UnrealIniId, nameof(QuantizeSize), nameof(FMallocBinned2), value => _QuantizeSizeOffset = value);
+        Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, nameof(Malloc), nameof(FMallocBinned2), value => _MallocOffset = value);
+        Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, nameof(Realloc), nameof(FMallocBinned2), value => _ReallocOffset = value);
+        Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, nameof(Free), nameof(FMallocBinned2), value => _FreeOffset = value);
+        Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, nameof(GetAllocSize), nameof(FMallocBinned2), value => _GetAllocSizeOffset = value);
+        Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, nameof(QuantizeSize), nameof(FMallocBinned2), value => _QuantizeSizeOffset = value);
     }
 
     public unsafe void Free(nint original)

@@ -98,7 +98,7 @@ public abstract class BaseUnrealFactory : IUnrealFactory
     public abstract IUField CreateUField(nint ptr);
     public abstract IUStruct CreateUStruct(nint ptr);
     public abstract IUUserDefinedEnum CreateUUserDefinedEnum(nint ptr);
-    // public abstract IUPackage CreateUPackage(nint ptr);
+    public abstract IUPackage CreateUPackage(nint ptr);
     public abstract IUFunction CreateUFunction(nint ptr);
     public abstract IICppStructOps CreateICppStructOps(IntPtr ptr);
     
@@ -107,6 +107,7 @@ public abstract class BaseUnrealFactory : IUnrealFactory
     public abstract IFFieldVariant CreateFFieldVariant(nint ptr); 
     
     public abstract IFStructParams CreateFStructParams(nint ptr);
+    public abstract IFClassParams CreateFClassParams(nint ptr);
     public abstract IFPropertyParams CreateFPropertyParams(nint ptr);
     public abstract IFGenericPropertyParams CreateFGenericPropertyParams(nint ptr);
     
@@ -116,4 +117,7 @@ public abstract class BaseUnrealFactory : IUnrealFactory
     
     public abstract IFStaticConstructObjectParameters CreateFStaticConstructObjectParameters();
     public abstract IFActorSpawnParameters CreateFActorSpawnParameters();
+
+    public abstract IFObjectInitializer CreateFObjectInitializer(nint ptr);
+    public abstract IFFrame CreateFFrame(nint ptr);
 }

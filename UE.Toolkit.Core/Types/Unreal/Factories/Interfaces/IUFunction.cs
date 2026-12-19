@@ -4,12 +4,16 @@ namespace UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
 
 public interface IUFunction : IUStruct
 {
-    EFunctionFlags FunctionFlags { get; }
-    int ParamCount { get; }
-    int ParamSize { get; }
-    int ReturnValueOffset { get; }
+    EFunctionFlags FunctionFlags { get; set; }
+    int ParamCount { get; set; }
+    int ParamSize { get; set; }
+    int ReturnValueOffset { get; set; }
 
     int GetTotalParameterSize();
     
-    nint FunctionPtr { get; }
+    nint FunctionPtr { get; set; }
+
+    bool HasReturnValue() => ReturnValueOffset != 0xffff;
+
+    bool IsStatic() => FunctionFlags.HasFlag(EFunctionFlags.FUNC_Static);
 }

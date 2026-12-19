@@ -1,12 +1,14 @@
-﻿using System.Runtime.CompilerServices;
-using System.Text;
+﻿using System.Text;
+using Reloaded.Mod.Interfaces;
+using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
 using UnrealEssentials.Interfaces;
 
 namespace UE.Toolkit.DumperMod.Definitions;
 
-public class Builtins(IUnrealEssentials essentials)
+public class Builtins(IUnrealEssentials essentials, IModConfig modConfig)
 {
     private IUnrealEssentials Essentials = essentials;
+    private IModConfig ModConfig = modConfig;
 
     private List<string> GetDefaultUsings()
     {
@@ -39,8 +41,8 @@ public class Builtins(IUnrealEssentials essentials)
     
     public void AddHeader(StringBuilder sb)
     {
-        sb.AppendLine("""
-/* Generated with UE Toolkit: Dumper (1.10.5)    */
+        sb.AppendLine($"""
+/* Generated with UE Toolkit: Dumper ({ModConfig.ModVersion})    */
 /* GitHub: https://github.com/RyoTune/UE.Toolkit */
 /* Author: RyoTune and Rirurin                   */
 /* Special thanks to UE4SS team whose code was   */
@@ -58,6 +60,11 @@ public class Builtins(IUnrealEssentials essentials)
                 .Select(x => x.Replace("using ", string.Empty));
             foreach (var use in usings) sb.AppendLine($"using {use};");
         }
+
+        sb.AppendLine();
+        if (Mod.Config.DisableXMLCommentWarning)
+            sb.AppendLine("#pragma warning disable CS1591");
+        sb.AppendLine("#nullable enable");
 
         sb.AppendLine();
         if (!string.IsNullOrEmpty(Mod.Config.FileNamespace))
@@ -96,6 +103,9 @@ public abstract class ObjectImpl(IUObject inner)
     
     public static string SanitizeName(string name)
     {
+        // Denshattack: Dumper dies when calling string.Split on "?" name.  A valid FName and C# string was
+        // constructed from the respective FNameEntry in GFNamePool so ????
+        if (name == "?") return "Question"; // Rocky from Project Hail Mary
         var parts = name.Split('_');
         if (parts.Last().Length == 32 && parts.Length > 2)
         {
@@ -115,8 +125,12 @@ public abstract class ObjectImpl(IUObject inner)
         name = name.Replace(']', '_');
         name = name.Replace("+", "_");
         name = name.Replace("'", "_");
+        name = name.Replace(":", "_");
+        name = name.Replace(".", "_");
+        name = name.Replace("%", "_");
         //name = name.Replace('>', '_');
         if (name == "object") name = "_object";
+        if (name == "_") return "Underscore";
 
         // name = SanitizeForParam(name);
         
@@ -150,6 +164,8 @@ public abstract class ObjectImpl(IUObject inner)
     {
         name = name.Replace(".", "_");
         name = name.Replace(">", "_");
+        name = name.Replace(":", "_");
+        name = name.Replace("=", "_");
         return name;
     }
     
@@ -157,5 +173,15 @@ public abstract class ObjectImpl(IUObject inner)
     {
         name = name.Replace(".", "_");
         return name;
+    }
+    
+    public static bool IsNullableProperty(IFProperty prop)
+    {
+        var className = prop.ClassPrivate.Name;
+        return className switch
+        {
+            "ClassProperty" or "ClassPtrProperty" or "ObjectProperty" => true,
+            _ => false
+        };
     }
 }
