@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using System.Reflection.Metadata;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using UE.Toolkit.Core.Types.Unreal.Common.FunctionDecl;
@@ -6,6 +7,7 @@ using UE.Toolkit.Core.Types.Unreal.Factories;
 using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
 using UE.Toolkit.Interfaces;
+using UE.Toolkit.Reloaded.Common;
 using UE.Toolkit.Reloaded.Common.GameConfigs;
 using UE.Toolkit.Reloaded.Unreal;
 
@@ -270,7 +272,9 @@ public unsafe class UObjectFunctionFactory
         
         public override bool CreateUnlinkedProperty(string Name, int Offset, out IFProperty? Out)
         {
-            var result = _classesStatic!.AddObjectProperty(Name, ObjectType.Name, Offset, out var cOut);
+            var objNameFull = ObjectType?.Name ?? "UObject";
+            var objName = objNameFull.EndsWith("_Repr") ? objNameFull[..^5] : objNameFull;
+            var result = _classesStatic!.AddObjectProperty(Name, objName, Offset, out var cOut);
             Out = cOut;
             return result;
         }
@@ -443,9 +447,9 @@ public unsafe class UObjectFunctionFactory
     }
     
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    internal static void execCSharpFunction(nint pObject, nint pFrame, nint returnValue)
+    internal static void execCSharpFunction(nint pOwnerObject, nint pFrame, nint returnValue)
     {
-        var Object = _factoryStatic!.CreateUObject(pObject);
+        var OwnerObject = _factoryStatic!.CreateUObject(pOwnerObject);
         var Frame = _factoryStatic!.CreateFFrame(pFrame);
         if (!TryGetUFunction(Frame, out var ufunction))
         {
@@ -453,9 +457,11 @@ public unsafe class UObjectFunctionFactory
             return;
         }
         var funcName = ufunction!.NamePrivate.ToString();
-        var callback = _classesStatic!.GetToolkitBlueprintFunction(Object.ClassPrivate, funcName);
+        var callback = _classesStatic!.GetToolkitBlueprintFunction(OwnerObject.ClassPrivate, funcName);
         if (callback == null)
             throw new Exception($"{nameof(execCSharpFunction)} || Could not find the C# function for \"{funcName}\"");
+        if (Frame.Code != nint.Zero && Frame.Object == null)
+            throw new Exception($"{nameof(execCSharpFunction)} || Frame->Object is nullptr");
         
         var scratch = Marshal.AllocHGlobal(ufunction.ParamSize);
         NativeMemory.Clear((void*)scratch, (nuint)ufunction.ParamSize);
@@ -495,7 +501,7 @@ public unsafe class UObjectFunctionFactory
                 Frame.PropertyChainForCompiledIn = currField!.Next;
                 FFrame_StepExplicitProperty_Static!(pFrame, ptr, currField.Ptr);
             }
-            else FFrame_Step(pFrame, pObject, ptr);
+            else FFrame_Step(pFrame, Frame.Object!.Ptr, ptr);
             
             if (prop.PropertyFlags.HasFlag(EPropertyFlags.CPF_OutParm))
                 outParmAddr[index] = Frame.MostRecentPropertyAddress;
@@ -506,9 +512,9 @@ public unsafe class UObjectFunctionFactory
         {
             var thisArg = callback.Method.GetParameters()[0];
             if (thisArg.ParameterType.IsPointer || thisArg.ParameterType == typeof(nint))
-                invokeParams[0] = pObject;
+                invokeParams[0] = pOwnerObject;
             else if (thisArg.ParameterType == typeof(IUObject))
-                invokeParams[0] = _factoryStatic!.CreateUObject(pObject);
+                invokeParams[0] = _factoryStatic!.CreateUObject(pOwnerObject);
         }
         var result = callback.DynamicInvoke(invokeParams);
         
@@ -668,6 +674,7 @@ public unsafe class UObjectFunctionFactory
         var className = parentClass.NamePrivate.ToString();
         Classes.ToolkitBPFunctions.TryAdd(className, []);
         Classes.ToolkitBPFunctions[className][Name] = Delegate;
+        RegisterBlueprintMethods.AddPendingFunction(newFunc);
         return true;
     }
     
@@ -686,7 +693,11 @@ public unsafe class UObjectFunctionFactory
         foreach (var paramInfo in paramInfos)
         {
             var paramType = paramInfo.ParameterType.IsByRef ? paramInfo.ParameterType.GetElementType() : paramInfo.ParameterType;
-            if (!TryGetToolkitParam(paramType, out var funcParam)) return false;
+            if (!TryGetToolkitParam(paramType, out var funcParam))
+            {
+                Log.Error($"\t{nameof(TryGetToolkitParam)} failed on the parameter \"{paramInfo.Name}\"");
+                return false;   
+            }
             paramClasses.Add(funcParam!);
         }
         return true;
@@ -703,13 +714,16 @@ public unsafe class UObjectFunctionFactory
             return true;
         }
         // Check object type
-        if ((firstCh == 'U' && type is { IsPointer: false, IsClass: false, IsInterface: false }) || type == typeof(IUObject))
+        // Use base type when checking that uobject type is unmanaged, IsClass is true is for pointer types
+        var baseType = type.GetElementType() ?? type;
+        if ((firstCh is 'U' or 'A' && type is { IsPointer: true, IsInterface: false } && !baseType.IsClass) 
+            || type == typeof(IUObject))
         {
             param = new ToolkitFunctionParamObject(type);
             return true;
         }
         // Check enum type
-        if (firstCh == 'E')
+        if (firstCh == 'E' && type.IsEnum)
         {
             param = new ToolkitFunctionParamEnum(type);
             return true;
@@ -773,10 +787,23 @@ public unsafe class UObjectFunctionFactory
 
 public interface IRegisterBlueprintMethods
 {
-    void Register();   
+    void Register();
+    void AddPendingFunction(IUFunction newFunc);
+
+    protected static ulong GenerateImportHashFromObjectPath(string ObjectPath)
+    {
+        var objectChars = ObjectPath.ToLower().SelectMany(
+            x => new[] { x != '.' && x != ':' ? (byte)x : (byte)'/', (byte)0 }).ToArray();
+        var hash = (ulong)HashAlgorithms.CityHash.ComputeHash(objectChars).AsInt64();
+        hash &= ~(3ul << 62);
+        return hash;
+    }
+
+    protected static FPackageObjectIndex CreateScriptImport(IUObject Object)
+        => new(EPackageObjectType.ScriptImport, GenerateImportHashFromObjectPath(Object.GetPathName()));
 }
 
-public class RegisterBlueprintMethodsIoStore : IRegisterBlueprintMethods
+public class RegisterBlueprintMethodsIoStoreUE4 : IRegisterBlueprintMethods
 {
     private nint GlobalImportStore;
     
@@ -792,16 +819,94 @@ public class RegisterBlueprintMethodsIoStore : IRegisterBlueprintMethods
         _FGlobalImportStore_FindAllScriptObjects.Hook.OriginalFunction(self);
     }
     
-    public void Register()
+    public unsafe void Register()
     {
+        // var pScriptMap = (TMap<FPackageObjectIndex, nint>*)GlobalImportStore;
+        // var scriptMap = new TMapDictionary<FPackageObjectIndex, nint>(pScriptMap, Memory);
         // if FindAllScriptObjects hasn't been called before, then no need to call it here since the game will do it
+        // Log.Information($"before: scripts = {pScriptMap->MapNum}");
         if (GlobalImportStore != nint.Zero)
             _FGlobalImportStore_FindAllScriptObjects.Wrapper(GlobalImportStore);
+        // Log.Information($"after: scripts = {pScriptMap->MapNum}");
     }
+    
+    public void AddPendingFunction(IUFunction _) {}
 
-    public RegisterBlueprintMethodsIoStore()
+    public RegisterBlueprintMethodsIoStoreUE4()
     {
         _FGlobalImportStore_FindAllScriptObjects = new(FGlobalImportStore_FindAllScriptObjectsImpl);
+    }
+}
+
+public class RegisterBlueprintMethodsIoStoreUE5 : IRegisterBlueprintMethods
+{
+    private IUnrealMemory Memory { get; }
+    private IUnrealFactory Factory { get; }
+
+    private Queue<IUPackage> Packages = [];
+
+    private Queue<IUObject> ScriptObjects = [];
+
+    private uint PackagesOffset;
+    private uint ScriptObjectsOffset;
+    
+    private nint GlobalImportStore;
+    
+    private delegate nint FGlobalImportStore_FGlobalImportStore(nint self);
+
+    private SHFunction<FGlobalImportStore_FGlobalImportStore> _FGlobalImportStore_FGlobalImportStore;
+
+    private nint FGlobalImportStore_FGlobalImportStoreImpl(nint self)
+    {
+        if (GlobalImportStore == nint.Zero)
+            GlobalImportStore = self;
+        return _FGlobalImportStore_FGlobalImportStore.Hook.OriginalFunction(self);
+    }
+    
+    public unsafe void Register()
+    {
+        // if constructor hasn't been called, then we can't call Register
+        if (GlobalImportStore == nint.Zero) return;
+        
+        /*
+        var pPackageMap = (TMap<FPackageId, nint>*)(GlobalImportStore + PackagesOffset);
+        var packageMap = new TMapDictionary<FPackageId, nint>(pPackageMap, Memory);
+        Log.Information($"packages before = {pPackageMap->MapNum}");
+        while (Packages.TryDequeue(out var newPackage))
+            packageMap.AddValue(new(newPackage.PackageId), newPackage.Ptr);
+        Log.Information($"packages after = {pPackageMap->MapNum}");
+        
+        var pScriptMap = (TMap<FPackageObjectIndex, nint>*)(GlobalImportStore + ScriptObjectsOffset);
+        var scriptMap = new TMapDictionary<FPackageObjectIndex, nint>(pScriptMap, Memory);
+        Log.Information($"scripts before = {pScriptMap->MapNum}");
+        while (ScriptObjects.TryDequeue(out var newObj))
+        {
+            var index = IRegisterBlueprintMethods.CreateScriptImport(newObj);
+            scriptMap.AddValue(index, newObj.Ptr);
+        }
+        Log.Information($"scripts after = {pScriptMap->MapNum}");
+        */
+    }
+
+    public void AddPendingFunction(IUFunction NewFunc)
+    {
+        // is the package registered?
+        var outer = NewFunc.OuterPrivate;
+        if (outer != null && !Packages.Contains(outer) &&
+            outer.ClassPrivate.NamePrivate.ToString() == "Package")
+            Packages.Enqueue(Factory.CreateUPackage(outer.Ptr));
+        ScriptObjects.Enqueue(NewFunc);
+    }
+
+    public RegisterBlueprintMethodsIoStoreUE5(IUnrealMemory memory, IUnrealFactory factory)
+    {
+        Memory = memory;
+        Factory = factory;
+        _FGlobalImportStore_FGlobalImportStore = new(FGlobalImportStore_FGlobalImportStoreImpl);
+        Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, "Packages", "FGlobalImportStore",
+            value => PackagesOffset = value);
+        Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, "ScriptObjects", "FGlobalImportStore",
+            value => ScriptObjectsOffset = value);
     }
 }
 

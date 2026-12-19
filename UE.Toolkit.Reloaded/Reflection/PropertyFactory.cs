@@ -1143,7 +1143,8 @@ public abstract class PropertyFactoryDefault(
     public override unsafe bool AddObjectParameter(IUFunction function, string Name, PropertyFuncParam ParamType,
         Type? CSharpType, out IFProperty? Out)
     {
-        var typeName = CSharpType?.Name[1..] ?? "Object";
+        var typeName = (CSharpType?.GetElementType() ?? CSharpType)?.Name[1..] ?? "Object";
+        if (typeName.EndsWith("_Repr")) typeName = typeName[..^5];
         var result = CreateObject(out var Prop, function, Name, typeName, 
             GetOffsetForNextParameter(function, sizeof(nint)), PropertyVisibility.Public, ParamType);
         Out = Prop;

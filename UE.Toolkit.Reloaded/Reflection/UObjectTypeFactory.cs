@@ -404,8 +404,8 @@ public unsafe class UObjectTypeFactory_UE5 : BaseUObjectTypeFactory
         _RegisterCompiledInInfo.Wrapper(
             (nint)(delegate* unmanaged[Stdcall]<nint>)(&Z_Construct_UClass_CurrentClass), 
             (nint)(delegate* unmanaged[Stdcall]<nint>)(&StaticClass),
-            className,
             packageName,
+            className,
             nint.Zero,
             nint.Zero
         );

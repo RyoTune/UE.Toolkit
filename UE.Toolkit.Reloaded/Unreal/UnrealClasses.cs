@@ -596,8 +596,7 @@ public unsafe class UnrealClasses : IUnrealClasses
     public bool CreatePackage(string Name, out IUPackage? Package) =>
         UObjectTypeFactory.CreatePackage(Name, out Package);
 
-    public void RegisterBlueprintMethods()
-        => UObjectFunctionFactory.CallRegisterBlueprintMethods();
+    public void RegisterBlueprintMethods() => UObjectFunctionFactory.CallRegisterBlueprintMethods();
     
 #endregion
     
@@ -742,7 +741,9 @@ public unsafe class UnrealClasses : IUnrealClasses
         UObjectTypeFactory = GameConfig.Instance.UObjectTypeFactory(this, TypeFactory);
         UObjectTypeFactory._ConstructUScriptStruct = ConstructUScriptStructImpl;
         UObjectTypeFactory._AddScriptStruct = AddScriptStruct;
-        UObjectFunctionFactory = new(this, Factory, Memory, PropertyFactory, new RegisterBlueprintMethodsIoStore());
+        
+        UObjectFunctionFactory = new(this, Factory, Memory, PropertyFactory,
+            GameConfig.Instance.CreateRegisterBlueprintMethods());
         
         Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, "Link", nameof(UStruct),
             value => UStructLinkOffset = value);
