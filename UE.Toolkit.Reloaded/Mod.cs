@@ -8,6 +8,7 @@ using UE.Toolkit.Core.Types.Unreal.Factories;
 using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
 using UE.Toolkit.Interfaces;
 using UE.Toolkit.Interfaces.ObjectWriters;
+using UE.Toolkit.Reloaded.Common;
 using UE.Toolkit.Reloaded.Common.GameConfigs;
 using UE.Toolkit.Reloaded.Template;
 using UE.Toolkit.Reloaded.DataTables;
@@ -79,6 +80,8 @@ public class Mod : ModBase, IExports
         _factory = GameConfig.Instance.Factory;
         _memory = GameConfig.Instance.Memory;
         _factory.Memory = _memory;
+        Project.Settings.UsingSetting<int>(Constants.UnrealIniId, "WorldList", "UWorld", 
+            value => _factory.WorldListOffset = value);
         _names = new();
         _objects = new(_factory);
         _tables = new();

@@ -22,3 +22,6 @@ UStruct:
   
 UGameEngine:
   Tick: 0x2b0
+  
+UWorld:
+  WorldList: 0xc80

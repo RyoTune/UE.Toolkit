@@ -61,4 +61,6 @@ public interface IUnrealFactory
 
     IFObjectInitializer CreateFObjectInitializer(nint ptr);
     IFFrame CreateFFrame(nint ptr);
+    
+    int WorldListOffset { get; set; }
 }

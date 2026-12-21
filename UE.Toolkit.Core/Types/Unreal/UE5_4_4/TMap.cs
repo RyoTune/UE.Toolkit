@@ -967,7 +967,7 @@ public unsafe class TMapDynamicDictionary : IDisposable
     private nint TryGetLinear(IDynamicMapKey key)
     {
         var targetIndex = TryGetIndexLinear(key);
-        return targetIndex >= 0 ? Elements[targetIndex] : nint.Zero;
+        return targetIndex >= 0 ? Elements.GetAddress(targetIndex) : nint.Zero;
     }
     
     private int TryGetIndexByHash(IDynamicMapKey key)
@@ -983,12 +983,12 @@ public unsafe class TMapDynamicDictionary : IDisposable
             elementTarget = Elements.GetNextHashId(elementTarget);
         }
         return -1;
-    }
+    } 
 
     private nint TryGetByHash(IDynamicMapKey key)
     {
         var targetIndex = TryGetIndexByHash(key);
-        return targetIndex >= 0 ? Elements[targetIndex] : nint.Zero;
+        return targetIndex >= 0 ? Elements.GetAddress(targetIndex) : nint.Zero;
     }
     
     private int GetBucketListTail(int HashIndex)
@@ -1022,7 +1022,6 @@ public unsafe class TMapDynamicDictionary : IDisposable
             NativeMemory.Copy((void*)pNewItem, (void*)Elements.GetAddress(exist), (nuint)Elements.ValueType.DynSizeOf());
             return;
         }
-        if (ContainsKey(key)) return; // Don't allow duplicate keys
         if (Hashes == null && Elements.Size + 1 >= MapConstants.MIN_SIZE_FOR_HASH_LIST) Rehash(MapConstants.HASH_INITIAL_SIZE);
         else if (Hashes != null && Elements.Size == HashSize) Rehash(HashSize * 2);
         if (Elements.Size == Elements.Capacity) ResizeTo(CalculateNewArraySize());

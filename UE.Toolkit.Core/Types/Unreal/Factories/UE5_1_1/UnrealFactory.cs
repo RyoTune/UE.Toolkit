@@ -47,7 +47,10 @@ public class UnrealFactory : UE.Toolkit.Core.Types.Unreal.Factories.UE5_0_3.Unre
     {
         private readonly UEngine* _self = (UEngine*)ptr;
 
-        internal TArray<Ptr<FWorldContext>>* GetWorldListInner() => &_self->WorldList;
+    internal TArray<Ptr<FWorldContext>>* GetWorldListInner()
+        => factory.WorldListOffset >= 0 
+            ? (TArray<Ptr<FWorldContext>>*)((nint)_self + factory.WorldListOffset) 
+            : &_self->WorldList;
     
         public IEnumerable<IFWorldContext> GetWorldList() => new FWorldContextEnumerator(this, factory);
     }

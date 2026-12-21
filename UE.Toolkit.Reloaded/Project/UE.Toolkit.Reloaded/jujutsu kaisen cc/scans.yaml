@@ -107,8 +107,15 @@ ProcessNewlyLoadedUObjects:
     - pattern: 40 53 57 48 81 EC A8 00 00 00 0F B6 FA
 FFrame_StepExplicitProperty:
   candidates:
-    - pattern: 48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC 20 41 8B 40 ?? 49 8B D8
+    - pattern: 48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC 20 41 8B 40 ?? 49 8B D8 48 8B F2
 GNatives:
   candidates:
-    - pattern: 4C 8D 25 ?? ?? ?? ?? 0F 1F 84 ?? 00 00 00 00 8B 43 ??
+    - pattern: 4C 8D 2D ?? ?? ?? ?? 0F 1F 40 00 0F 1F 84 ?? 00 00 00 00 8B 43 ??
       transform: GetGlobalAddress(result + 3)
+StaticLoadObject:
+  candidates:
+    - pattern: 40 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC 58 02 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 ?? ?? ?? ?? 48 8B 85 ?? ?? ?? ?? 33 DB
+FGlobalImportStore_FGlobalImportStore:
+  candidates:
+    - pattern: E8 ?? ?? ?? ?? 33 C0 8D 53 ??
+      transform: GetGlobalAddress(result + 1)

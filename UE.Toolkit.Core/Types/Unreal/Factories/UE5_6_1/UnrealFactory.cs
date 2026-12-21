@@ -269,7 +269,10 @@ public unsafe class UEngine_UE5_6_1(nint ptr, IUnrealFactory factory, IUnrealMem
 {
     private readonly UEngine* _self = (UEngine*)ptr;
 
-    internal TArray<Ptr<FWorldContext>>* GetWorldListInner() => &_self->WorldList;
+    internal TArray<Ptr<FWorldContext>>* GetWorldListInner()
+        => factory.WorldListOffset >= 0 
+            ? (TArray<Ptr<FWorldContext>>*)((nint)_self + factory.WorldListOffset) 
+            : &_self->WorldList;
     
     public IEnumerable<IFWorldContext> GetWorldList() => new FWorldContextEnumerator(this, factory);
 }

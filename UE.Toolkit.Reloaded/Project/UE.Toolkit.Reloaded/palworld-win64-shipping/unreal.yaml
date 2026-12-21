@@ -17,7 +17,7 @@ UScriptStruct:
   GetCustomGuid: 0x378
 
 UPackage:
-  GamePackage: /Script/IOStoreTest_51
+  GamePackage: /Script/Pal
 
 UStruct:
   Link: 0x2c8
