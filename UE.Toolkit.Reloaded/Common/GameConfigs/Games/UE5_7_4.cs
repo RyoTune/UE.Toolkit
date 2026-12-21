@@ -22,4 +22,7 @@ public class UE5_7_4: UE5_4_4_ClairObscur
     
     public override IStaticLoadObjectString CreateStaticLoadObjectPathBuilder()
         => new StaticLoadObjectStringView();
+    
+    public override IRegisterBlueprintMethods CreateRegisterBlueprintMethods()
+        => new RegisterBlueprintMethodsIoStoreUE5_6(Memory, Factory);
 }

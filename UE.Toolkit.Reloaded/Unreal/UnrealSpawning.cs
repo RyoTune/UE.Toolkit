@@ -76,11 +76,7 @@ public class UnrealSpawning : IUnrealSpawning
 
     public IUObject? LoadObject(string Path)
     {
-        if (!Classes.GetClassInfoFromName("UObject", out var Class)) return null;
-        var obj = LoadObject(Class, Path, null);
-        if (obj == null) return null;
-        Objects.GUObjectArray.AddToRootSet(obj.InternalIndex);
-        return obj;
+        return Classes.GetClassInfoFromName("UObject", out var Class) ? LoadObject(Class, Path, null) : null;
     }
     
     public IUObject? LoadObject(string Path, IUObject? Outer)
@@ -96,7 +92,10 @@ public class UnrealSpawning : IUnrealSpawning
         var result = _StaticLoadObject.Wrapper(Class.Ptr, Outer?.Ptr ?? nint.Zero, pPath, pFilePath, 0, 
             nint.Zero, 1, nint.Zero);
         Strings.FreeStringForStaticLoadObject(pPath);
-        return result != nint.Zero ? Factory.CreateUObject(result) : null;
+        var uobj = result != nint.Zero ? Factory.CreateUObject(result) : null;
+        if (uobj != null && Outer == null)
+            Objects.GUObjectArray.AddToRootSet(uobj.InternalIndex);
+        return uobj;
     }
 
     public UnrealSpawning(IUnrealClasses classes, IUnrealFactory factory, IUnrealState state,

@@ -18,6 +18,7 @@ public abstract unsafe class BaseUObjectTypeFactory
     protected IUnrealClasses Classes { get; }
     protected IUnrealObjects Objects { get; }
     protected BaseTypeFactory TypeFactory { get; }
+    internal IRegisterBlueprintMethods? RegisterBlueprintMethods { get; set; }
     internal IUnrealSpawning? Spawning { get; set; }
     
     #region Create FStruct type
@@ -175,7 +176,7 @@ public abstract unsafe class BaseUObjectTypeFactory
             RegisterCppClass(packageName, classNameWithPrefix);
             _ProcessNewlyLoadedUObjects.Wrapper(new(), 1);
             Out = Factory.CreateUClass((nint)(*_pStaticClass));
-            Objects.GUObjectArray.AddToRootSet(Out.InternalIndex);
+            Out.ObjectFlags |= EObjectFlags.RF_Public;
             ClassConstructor(Out);
             return true;
         }
@@ -236,7 +237,9 @@ public abstract unsafe class BaseUObjectTypeFactory
         var newObj = Spawning!.SpawnObject(Name, upackage!, null);
         if (newObj == null) return false;
         Package = Factory.CreateUPackage(newObj.Ptr);
+        Package.ObjectFlags |= EObjectFlags.RF_Public;
         Package.PackageFlags |= EPackageFlags.PKG_CompiledIn;
+        RegisterBlueprintMethods!.AddPackage(Package);
         return true;
     }
     
@@ -377,19 +380,15 @@ public unsafe class UObjectTypeFactory_UE4 : BaseUObjectTypeFactory
     public override bool IsUE5() => false;
 }
 
-public unsafe class UObjectTypeFactory_UE5 : BaseUObjectTypeFactory
+public abstract unsafe class UObjectTypeFactory_UE5Base(IUnrealFactory factory, IUnrealMemory memory,
+    IUnrealClasses classes, IUnrealObjects objects, BaseTypeFactory typeFactory)
+    : BaseUObjectTypeFactory(factory, memory, classes, objects, typeFactory)
 {
     private delegate void RegisterCompiledInInfo(nint inOuterRegister, nint inInnerRegister, nint packageName,
         nint name, nint inInfo, nint inVersionInfo);
 
-    private SHFunction<RegisterCompiledInInfo> _RegisterCompiledInInfo; // Add C++ UObject class, UE 5.0+
-    
-    public UObjectTypeFactory_UE5(IUnrealFactory factory, IUnrealMemory memory, IUnrealClasses classes,
-        IUnrealObjects objects, BaseTypeFactory typeFactory) : base(factory, memory, classes, objects, typeFactory)
-    {
-        _RegisterCompiledInInfo = new();
-    }
-    
+    private SHFunction<RegisterCompiledInInfo> _RegisterCompiledInInfo = new(); // Add C++ UObject class, UE 5.0+
+
     protected override void RegisterCppClass(nint packageName, nint className)
     {
         _RegisterCompiledInInfo.Wrapper(
@@ -400,7 +399,13 @@ public unsafe class UObjectTypeFactory_UE5 : BaseUObjectTypeFactory
             nint.Zero,
             nint.Zero
         );
-    }
+    }   
+}
+
+public unsafe class UObjectTypeFactory_UE5_Legacy(IUnrealFactory factory, IUnrealMemory memory,
+    IUnrealClasses classes, IUnrealObjects objects, BaseTypeFactory typeFactory) 
+    : UObjectTypeFactory_UE5Base(factory, memory, classes, objects, typeFactory)
+{
     
     protected override void GetPrivateStaticClass(
         nint packageName, 
@@ -422,6 +427,51 @@ public unsafe class UObjectTypeFactory_UE5 : BaseUObjectTypeFactory
             (nint)(delegate* unmanaged[Stdcall]<nint, void>)(&InternalConstructor),
             (nint)(delegate* unmanaged[Stdcall]<nint, nint>)(&VTableHelperCallerConstructor),
             (nint)(delegate* unmanaged[Stdcall]<nint, nint, void>)(&AddReferencedObjects),
+            (nint)(delegate* unmanaged[Stdcall]<nint>)(&GetSuperClass),
+            (nint)(delegate* unmanaged[Stdcall]<nint>)(&GetWithinClass)
+        );
+    }
+}
+
+public unsafe class UObjectTypeFactory_UE5(IUnrealFactory factory, IUnrealMemory memory,
+    IUnrealClasses classes, IUnrealObjects objects, BaseTypeFactory typeFactory) 
+    : UObjectTypeFactory_UE5Base(factory, memory, classes, objects, typeFactory)
+{
+
+    private struct FUObjectCppClassStaticFunctions
+    {
+        public nint AddReferencedObjects;
+    }
+
+    private static FUObjectCppClassStaticFunctions* pStaticFunctions;
+    
+    protected override void GetPrivateStaticClass(
+        nint packageName, 
+        nint className,
+        int extraSize,
+        IUClass superClass
+    )
+    {
+        if (pStaticFunctions == null)
+        {
+            pStaticFunctions = (FUObjectCppClassStaticFunctions*)Marshal.AllocHGlobal(sizeof(FUObjectCppClassStaticFunctions));
+            pStaticFunctions->AddReferencedObjects =
+                (nint)(delegate* unmanaged[Stdcall]<nint, nint, void>)(&AddReferencedObjects);
+        }
+        
+        _getPrivateStaticClassBody_UE5!(
+            packageName, 
+            className, 
+            _pStaticClass,
+            (nint)(delegate* unmanaged[Stdcall]<void>)(&FunctionPointers.Noop_Void),
+            (uint)(superClass.PropertiesSize + extraSize),
+            0x10,
+            (uint)EClassFlags.Intrinsic,
+            (ulong)EClassCastFlags.None,
+            0,
+            (nint)(delegate* unmanaged[Stdcall]<nint, void>)(&InternalConstructor),
+            (nint)(delegate* unmanaged[Stdcall]<nint, nint>)(&VTableHelperCallerConstructor),
+            (nint)pStaticFunctions,
             (nint)(delegate* unmanaged[Stdcall]<nint>)(&GetSuperClass),
             (nint)(delegate* unmanaged[Stdcall]<nint>)(&GetWithinClass)
         );

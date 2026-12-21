@@ -728,6 +728,7 @@ public unsafe class UnrealClasses : IUnrealClasses
     private IPropertyFlagsBuilder FlagsBuilder;
     private BaseUObjectTypeFactory UObjectTypeFactory;
     private UObjectFunctionFactory UObjectFunctionFactory;
+    private IRegisterBlueprintMethods RegisterBlueprintMethodsInstance;
 
     internal void SetSpawningSingleton(IUnrealSpawning spawning)
     {
@@ -747,13 +748,13 @@ public unsafe class UnrealClasses : IUnrealClasses
         FlagsBuilder = GameConfig.Instance.FlagsBuilder;
         PropertyFactory = GameConfig.Instance.PropertyFactory(this);
         TypeFactory = GameConfig.Instance.TypeFactory(this);
+        RegisterBlueprintMethodsInstance = GameConfig.Instance.CreateRegisterBlueprintMethods();
         UObjectTypeFactory = GameConfig.Instance.UObjectTypeFactory(this, Objects, TypeFactory);
         UObjectTypeFactory._ConstructUScriptStruct = ConstructUScriptStructImpl;
         UObjectTypeFactory._AddScriptStruct = AddScriptStruct;
-        
+        UObjectTypeFactory.RegisterBlueprintMethods = RegisterBlueprintMethodsInstance;
         UObjectFunctionFactory = new(this, Factory, Memory, Objects, PropertyFactory,
-            GameConfig.Instance.CreateRegisterBlueprintMethods());
-        
+            RegisterBlueprintMethodsInstance);
         
         Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, "Link", nameof(UStruct),
             value => UStructLinkOffset = value);

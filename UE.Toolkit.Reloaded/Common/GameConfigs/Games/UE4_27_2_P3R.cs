@@ -23,7 +23,8 @@ public class UE4_27_2_P3R : UE5_4_4_ClairObscur
     public override BaseTypeFactory TypeFactory(IUnrealClasses classes)
         => new TypeFactory(Factory, Memory, classes, FlagsBuilder);
     
-    public override BaseUObjectTypeFactory UObjectTypeFactory(IUnrealClasses classes, IUnrealObjects objects, BaseTypeFactory typeFactory)
+    public override BaseUObjectTypeFactory UObjectTypeFactory(IUnrealClasses classes, IUnrealObjects objects, 
+        BaseTypeFactory typeFactory)
         => new UObjectTypeFactory_UE4(Factory, Memory, classes, objects, typeFactory);
     
     public override Type GetFText() => typeof(UE.Toolkit.Core.Types.Unreal.UE4_27_2.FText);

@@ -675,7 +675,6 @@ public unsafe class UObjectFunctionFactory
         var className = parentClass.NamePrivate.ToString();
         Classes.ToolkitBPFunctions.TryAdd(className, []);
         Classes.ToolkitBPFunctions[className][Name] = Delegate;
-        Objects.GUObjectArray.AddToRootSet(newFunc.InternalIndex);
         RegisterBlueprintMethods.AddPendingFunction(newFunc);
         return true;
     }
@@ -793,6 +792,7 @@ public interface IRegisterBlueprintMethods
 {
     void Register();
     void AddPendingFunction(IUFunction newFunc);
+    void AddPackage(IUPackage NewPackage);
 
     protected static ulong GenerateImportHashFromObjectPath(string ObjectPath)
     {
@@ -831,6 +831,8 @@ public class RegisterBlueprintMethodsIoStoreUE4 : IRegisterBlueprintMethods
     }
     
     public void AddPendingFunction(IUFunction _) {}
+    
+    public void AddPackage(IUPackage _) {}
 
     public RegisterBlueprintMethodsIoStoreUE4()
     {
@@ -838,28 +840,17 @@ public class RegisterBlueprintMethodsIoStoreUE4 : IRegisterBlueprintMethods
     }
 }
 
-public class RegisterBlueprintMethodsIoStoreUE5 : IRegisterBlueprintMethods
+public abstract class RegisterBlueprintMethodsIoStoreUE5Base : IRegisterBlueprintMethods
 {
-    private IUnrealMemory Memory { get; }
-    private IUnrealFactory Factory { get; }
+    protected IUnrealMemory Memory { get; }
+    protected IUnrealFactory Factory { get; }
 
-    private Queue<IUObject> ScriptObjects = [];
+    protected Queue<IUObject> ScriptObjects = [];
 
-    private uint PackagesOffset;
-    private uint ScriptObjectsOffset;
+    protected uint PackagesOffset;
+    protected uint ScriptObjectsOffset;
     
-    private nint GlobalImportStore;
-    
-    private delegate nint FGlobalImportStore_FGlobalImportStore(nint self);
-
-    private SHFunction<FGlobalImportStore_FGlobalImportStore> _FGlobalImportStore_FGlobalImportStore;
-
-    private nint FGlobalImportStore_FGlobalImportStoreImpl(nint self)
-    {
-        if (GlobalImportStore == nint.Zero)
-            GlobalImportStore = self;
-        return _FGlobalImportStore_FGlobalImportStore.Hook.OriginalFunction(self);
-    }
+    protected nint GlobalImportStore;
     
     public unsafe void Register()
     {
@@ -874,29 +865,60 @@ public class RegisterBlueprintMethodsIoStoreUE5 : IRegisterBlueprintMethods
         }
     }
 
-    public void AddPendingFunction(IUFunction NewFunc)
-    {
-        ScriptObjects.Enqueue(NewFunc);
-        // Add package to pending script objects if it's not been registered (class gets registered in RegisterCompiledInInfo)
-        // Outer chain: Function -> Class -> Package
-        IUObject outer = NewFunc;
-        while (outer.OuterPrivate != null)
-            outer = outer.OuterPrivate;
-        if (!ScriptObjects.Contains(outer) &&
-            outer.ClassPrivate.NamePrivate.ToString() == "Package")
-            ScriptObjects.Enqueue(outer);   
-    }
+    public void AddPendingFunction(IUFunction NewFunc) => ScriptObjects.Enqueue(NewFunc);
+    public void AddPackage(IUPackage NewPackage) => ScriptObjects.Enqueue(NewPackage);
 
-    public RegisterBlueprintMethodsIoStoreUE5(IUnrealMemory memory, IUnrealFactory factory)
+    protected RegisterBlueprintMethodsIoStoreUE5Base(IUnrealMemory memory, IUnrealFactory factory)
     {
         Memory = memory;
         Factory = factory;
-        _FGlobalImportStore_FGlobalImportStore = new(FGlobalImportStore_FGlobalImportStoreImpl);
         Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, "Packages", "FGlobalImportStore",
             value => PackagesOffset = value);
         Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, "ScriptObjects", "FGlobalImportStore",
             value => ScriptObjectsOffset = value);
     }
+}
+
+public class RegisterBlueprintMethodsIoStoreUE5 : RegisterBlueprintMethodsIoStoreUE5Base
+{
+    private delegate nint FGlobalImportStore_FGlobalImportStore(nint self);
+
+    private SHFunction<FGlobalImportStore_FGlobalImportStore> _FGlobalImportStore_FGlobalImportStore;
+
+    private nint FGlobalImportStore_FGlobalImportStoreImpl(nint self)
+    {
+        if (GlobalImportStore == nint.Zero)
+            GlobalImportStore = self;
+        return _FGlobalImportStore_FGlobalImportStore.Hook.OriginalFunction(self);
+    }
+
+    public void AddPendingFunction(IUFunction NewFunc) => ScriptObjects.Enqueue(NewFunc);
+    public void AddPackage(IUPackage NewPackage) => ScriptObjects.Enqueue(NewPackage);
+
+    public RegisterBlueprintMethodsIoStoreUE5(IUnrealMemory memory, IUnrealFactory factory)
+        : base (memory, factory)
+        => _FGlobalImportStore_FGlobalImportStore = new(FGlobalImportStore_FGlobalImportStoreImpl);
+}
+
+public class RegisterBlueprintMethodsIoStoreUE5_6 : RegisterBlueprintMethodsIoStoreUE5Base
+{
+    private delegate nint FGlobalImportStore_FGlobalImportStore(nint self, nint loadingThread);
+
+    private SHFunction<FGlobalImportStore_FGlobalImportStore> _FGlobalImportStore_FGlobalImportStore;
+
+    private nint FGlobalImportStore_FGlobalImportStoreImpl(nint self, nint loadingThread)
+    {
+        if (GlobalImportStore == nint.Zero)
+            GlobalImportStore = self;
+        return _FGlobalImportStore_FGlobalImportStore.Hook.OriginalFunction(self, loadingThread);
+    }
+
+    public void AddPendingFunction(IUFunction NewFunc) => ScriptObjects.Enqueue(NewFunc);
+    public void AddPackage(IUPackage NewPackage) => ScriptObjects.Enqueue(NewPackage);
+
+    public RegisterBlueprintMethodsIoStoreUE5_6(IUnrealMemory memory, IUnrealFactory factory)
+        : base (memory, factory)
+        => _FGlobalImportStore_FGlobalImportStore = new(FGlobalImportStore_FGlobalImportStoreImpl);
 }
 
 /*
