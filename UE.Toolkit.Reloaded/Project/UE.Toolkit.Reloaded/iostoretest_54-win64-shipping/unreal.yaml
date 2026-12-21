@@ -22,5 +22,9 @@ UPackage:
 UStruct: 
   Link: 0x2d0
   
-UGaneEngine:
+UGameEngine:
   Tick: 0x2f8
+  
+FGlobalImportStore:
+  Packages: 0x0
+  ScriptObjects: 0x50

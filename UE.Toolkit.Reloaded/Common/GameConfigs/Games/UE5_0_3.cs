@@ -28,4 +28,7 @@ public class UE5_0_3 : UE5_4_4_ClairObscur
     public override unsafe ISoftObjectPath IntoSoftObjectPath(nint ptr)
         => new UE.Toolkit.Core.Types.Unreal.UE4_27_2.SoftObjectPath(
             new((UE.Toolkit.Core.Types.Unreal.UE4_27_2.FSoftObjectPath*)ptr));
+    
+    public override IRegisterBlueprintMethods CreateRegisterBlueprintMethods()
+        => new RegisterBlueprintMethodsIoStoreUE4();
 }

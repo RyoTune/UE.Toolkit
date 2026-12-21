@@ -582,7 +582,16 @@ public unsafe class UnrealClasses : IUnrealClasses
             ObjectConstructor, ClassConstructor, SuperClass, WithinClass, out Out);
     }
 
-    public bool CreateClass<TObject>(string? Package, string Name, Action<nint> ObjectConstructor, IUClass SuperClass,
+    public bool CreateClass<TObject>(string? Package, string Name, Action<nint>? ObjectConstructor,
+        Action<IUClass>? ClassConstructor, IUClass SuperClass, IUClass WithinClass, out IUClass? Out)
+        where TObject : unmanaged
+    {
+        SetPrivateStaticClassBodyForTypeFactory();
+        return UObjectTypeFactory.CreateClass<TObject>(GetPackageName(Package),Name, ObjectConstructor, 
+            ClassConstructor, SuperClass, WithinClass, out Out);       
+    }
+
+    public bool CreateClass<TObject>(string? Package, string Name, Action<nint>? ObjectConstructor, IUClass SuperClass,
         IUClass WithinClass, out IUClass? Out) where TObject : unmanaged
     {
         SetPrivateStaticClassBodyForTypeFactory();
@@ -738,12 +747,13 @@ public unsafe class UnrealClasses : IUnrealClasses
         FlagsBuilder = GameConfig.Instance.FlagsBuilder;
         PropertyFactory = GameConfig.Instance.PropertyFactory(this);
         TypeFactory = GameConfig.Instance.TypeFactory(this);
-        UObjectTypeFactory = GameConfig.Instance.UObjectTypeFactory(this, TypeFactory);
+        UObjectTypeFactory = GameConfig.Instance.UObjectTypeFactory(this, Objects, TypeFactory);
         UObjectTypeFactory._ConstructUScriptStruct = ConstructUScriptStructImpl;
         UObjectTypeFactory._AddScriptStruct = AddScriptStruct;
         
-        UObjectFunctionFactory = new(this, Factory, Memory, PropertyFactory,
+        UObjectFunctionFactory = new(this, Factory, Memory, Objects, PropertyFactory,
             GameConfig.Instance.CreateRegisterBlueprintMethods());
+        
         
         Project.Settings.UsingSetting<uint>(Constants.UnrealIniId, "Link", nameof(UStruct),
             value => UStructLinkOffset = value);

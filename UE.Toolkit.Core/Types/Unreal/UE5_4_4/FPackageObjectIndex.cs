@@ -42,4 +42,7 @@ public readonly struct FPackageObjectIndex(EPackageObjectType type, ulong id) : 
         => new(EPackageObjectType.PackageImport, Hash);
 
     public bool Equals(FPackageObjectIndex other) => TypeAndId == other.TypeAndId;
+
+    public override string ToString()
+        => $"FPackageObjectIndex(index = 0x{Value:x}, type = {(EPackageObjectType)((TypeAndId & TypeMask) >> (int)TypeShift)})";
 }

@@ -75,7 +75,7 @@ public class FGuidMapKeyImpl : IStructMapKeyImpl
     {
         var AsBytes = new byte[sizeof(FGuid_Private)];
         Marshal.Copy(ptr, AsBytes, 0, AsBytes.Length);
-        return (uint)HashAlgorithms.CityHash.ComputeHash(AsBytes).AsInt32();
+        return (uint)HashAlgorithms.CityHash32.ComputeHash(AsBytes).AsInt32();
     }
     
     public unsafe string DisplayString(nint ptr) => ((FGuid_Private*)ptr)->ToString();

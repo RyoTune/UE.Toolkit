@@ -91,7 +91,7 @@ public class UnrealState : IUnrealState
         }
 
         if (gameEngine!.ClassDefaultObject == null) return;
-        var funcPtr = *(nint*)(gameEngine!.ClassDefaultObject.VTable + GameEngineTickOffset);
+        var funcPtr = *(nint*)(gameEngine.ClassDefaultObject.VTable + GameEngineTickOffset);
         Log.Information($"Found UGameEngine::Tick at 0x{funcPtr:x}");
         _UGameEngine_Tick ??= Hooks.CreateHook<UGameEngine_Tick>(UGameEngine_TickImpl, funcPtr).Activate();
         Objects.OnObjectLoaded -= TryHookUGameEngineTick;

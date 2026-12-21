@@ -84,3 +84,5 @@ StaticLoadObject:
 FGlobalImportStore_FindAllScriptObjects:
   candidates:
     - pattern: 40 55 48 8D AC 24 ?? ?? ?? ?? B8 30 11 00 00
+FGlobalImportStore_FGlobalImportStore:
+  disabled: true

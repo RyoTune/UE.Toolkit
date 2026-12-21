@@ -19,6 +19,7 @@ public unsafe class UObjectFunctionFactory
     private IUnrealFactory Factory { get; }
     private UnrealClasses Classes { get; }
     private IUnrealMemory Memory { get; }
+    private IUnrealObjects Objects { get; }
     internal IUnrealSpawning? Spawning { get; set; }
     private BasePropertyFactory PropertyFactory { get; }
     private IRegisterBlueprintMethods RegisterBlueprintMethods { get; }
@@ -674,6 +675,7 @@ public unsafe class UObjectFunctionFactory
         var className = parentClass.NamePrivate.ToString();
         Classes.ToolkitBPFunctions.TryAdd(className, []);
         Classes.ToolkitBPFunctions[className][Name] = Delegate;
+        Objects.GUObjectArray.AddToRootSet(newFunc.InternalIndex);
         RegisterBlueprintMethods.AddPendingFunction(newFunc);
         return true;
     }
@@ -751,7 +753,7 @@ public unsafe class UObjectFunctionFactory
     }
 
     internal UObjectFunctionFactory(UnrealClasses classes, IUnrealFactory factory, IUnrealMemory memory,
-        BasePropertyFactory propertyFactory, IRegisterBlueprintMethods registerBlueprintMethods)
+        IUnrealObjects objects, BasePropertyFactory propertyFactory, IRegisterBlueprintMethods registerBlueprintMethods)
     {
         Project.Scans.AddScan("GNatives", x => GNatives = x);
         Factory = factory;
@@ -759,7 +761,9 @@ public unsafe class UObjectFunctionFactory
         Classes = classes;
         _classesStatic = Classes;
         Memory = memory;
+        Objects = objects;
         _memoryStatic = Memory;
+        
         PropertyFactory = propertyFactory;
         RegisterBlueprintMethods = registerBlueprintMethods;
         
@@ -794,8 +798,9 @@ public interface IRegisterBlueprintMethods
     {
         var objectChars = ObjectPath.ToLower().SelectMany(
             x => new[] { x != '.' && x != ':' ? (byte)x : (byte)'/', (byte)0 }).ToArray();
-        var hash = (ulong)HashAlgorithms.CityHash.ComputeHash(objectChars).AsInt64();
+        var hash = (ulong)HashAlgorithms.CityHash64.ComputeHash(objectChars).AsInt64();
         hash &= ~(3ul << 62);
+        // Log.Information($"{ObjectPath} = 0x{hash:x}");
         return hash;
     }
 
@@ -805,6 +810,7 @@ public interface IRegisterBlueprintMethods
 
 public class RegisterBlueprintMethodsIoStoreUE4 : IRegisterBlueprintMethods
 {
+    
     private nint GlobalImportStore;
     
     private delegate void FGlobalImportStore_FindAllScriptObjects(nint self);
@@ -815,19 +821,13 @@ public class RegisterBlueprintMethodsIoStoreUE4 : IRegisterBlueprintMethods
     {
         if (GlobalImportStore == nint.Zero)
             GlobalImportStore = self;
-        // Log.Information($"FGlobalImportStore::FindAllScriptObjects(0x{self:x})");
         _FGlobalImportStore_FindAllScriptObjects.Hook.OriginalFunction(self);
     }
     
     public unsafe void Register()
     {
-        // var pScriptMap = (TMap<FPackageObjectIndex, nint>*)GlobalImportStore;
-        // var scriptMap = new TMapDictionary<FPackageObjectIndex, nint>(pScriptMap, Memory);
-        // if FindAllScriptObjects hasn't been called before, then no need to call it here since the game will do it
-        // Log.Information($"before: scripts = {pScriptMap->MapNum}");
         if (GlobalImportStore != nint.Zero)
             _FGlobalImportStore_FindAllScriptObjects.Wrapper(GlobalImportStore);
-        // Log.Information($"after: scripts = {pScriptMap->MapNum}");
     }
     
     public void AddPendingFunction(IUFunction _) {}
@@ -842,8 +842,6 @@ public class RegisterBlueprintMethodsIoStoreUE5 : IRegisterBlueprintMethods
 {
     private IUnrealMemory Memory { get; }
     private IUnrealFactory Factory { get; }
-
-    private Queue<IUPackage> Packages = [];
 
     private Queue<IUObject> ScriptObjects = [];
 
@@ -867,35 +865,26 @@ public class RegisterBlueprintMethodsIoStoreUE5 : IRegisterBlueprintMethods
     {
         // if constructor hasn't been called, then we can't call Register
         if (GlobalImportStore == nint.Zero) return;
-        
-        /*
-        var pPackageMap = (TMap<FPackageId, nint>*)(GlobalImportStore + PackagesOffset);
-        var packageMap = new TMapDictionary<FPackageId, nint>(pPackageMap, Memory);
-        Log.Information($"packages before = {pPackageMap->MapNum}");
-        while (Packages.TryDequeue(out var newPackage))
-            packageMap.AddValue(new(newPackage.PackageId), newPackage.Ptr);
-        Log.Information($"packages after = {pPackageMap->MapNum}");
-        
         var pScriptMap = (TMap<FPackageObjectIndex, nint>*)(GlobalImportStore + ScriptObjectsOffset);
         var scriptMap = new TMapDictionary<FPackageObjectIndex, nint>(pScriptMap, Memory);
-        Log.Information($"scripts before = {pScriptMap->MapNum}");
         while (ScriptObjects.TryDequeue(out var newObj))
         {
             var index = IRegisterBlueprintMethods.CreateScriptImport(newObj);
             scriptMap.AddValue(index, newObj.Ptr);
         }
-        Log.Information($"scripts after = {pScriptMap->MapNum}");
-        */
     }
 
     public void AddPendingFunction(IUFunction NewFunc)
     {
-        // is the package registered?
-        var outer = NewFunc.OuterPrivate;
-        if (outer != null && !Packages.Contains(outer) &&
-            outer.ClassPrivate.NamePrivate.ToString() == "Package")
-            Packages.Enqueue(Factory.CreateUPackage(outer.Ptr));
         ScriptObjects.Enqueue(NewFunc);
+        // Add package to pending script objects if it's not been registered (class gets registered in RegisterCompiledInInfo)
+        // Outer chain: Function -> Class -> Package
+        IUObject outer = NewFunc;
+        while (outer.OuterPrivate != null)
+            outer = outer.OuterPrivate;
+        if (!ScriptObjects.Contains(outer) &&
+            outer.ClassPrivate.NamePrivate.ToString() == "Package")
+            ScriptObjects.Enqueue(outer);   
     }
 
     public RegisterBlueprintMethodsIoStoreUE5(IUnrealMemory memory, IUnrealFactory factory)

@@ -39,7 +39,7 @@ public class UnrealSpawning : IUnrealSpawning
         var pObj = _StaticConstructObjectInternal.Wrapper(Params.Ptr);
         var newObj = pObj != nint.Zero ? Factory.CreateUObject(pObj) : null;
         if (newObj != null && Owner == null)
-            Objects.GUObjectArray.AddToRootSet(newObj!.InternalIndex);
+            Objects.GUObjectArray.AddToRootSet(newObj.InternalIndex);
         return newObj;
     }
     

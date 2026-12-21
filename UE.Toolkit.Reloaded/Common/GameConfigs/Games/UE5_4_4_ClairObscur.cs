@@ -22,8 +22,8 @@ public class UE5_4_4_ClairObscur : IGameConfig
     public virtual BaseTypeFactory TypeFactory(IUnrealClasses classes)
         => new TypeFactory(Factory, Memory, classes, FlagsBuilder);
 
-    public virtual BaseUObjectTypeFactory UObjectTypeFactory(IUnrealClasses classes, BaseTypeFactory typeFactory)
-        => new UObjectTypeFactory_UE5(Factory, Memory, classes, typeFactory);
+    public virtual BaseUObjectTypeFactory UObjectTypeFactory(IUnrealClasses classes, IUnrealObjects objects, BaseTypeFactory typeFactory)
+        => new UObjectTypeFactory_UE5(Factory, Memory, classes, objects, typeFactory);
 
     public virtual Type GetFText() => typeof(UE.Toolkit.Core.Types.Unreal.UE5_4_4.FText);
 
@@ -44,4 +44,7 @@ public class UE5_4_4_ClairObscur : IGameConfig
 
     public virtual IStaticLoadObjectString CreateStaticLoadObjectPathBuilder()
         => new StaticLoadObjectStringRaw();
+
+    public virtual IRegisterBlueprintMethods CreateRegisterBlueprintMethods()
+        => new RegisterBlueprintMethodsIoStoreUE5(Memory, Factory);
 }

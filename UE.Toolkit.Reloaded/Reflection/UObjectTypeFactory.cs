@@ -16,6 +16,7 @@ public abstract unsafe class BaseUObjectTypeFactory
     protected IUnrealFactory Factory { get; }
     protected IUnrealMemory Memory { get; }
     protected IUnrealClasses Classes { get; }
+    protected IUnrealObjects Objects { get; }
     protected BaseTypeFactory TypeFactory { get; }
     internal IUnrealSpawning? Spawning { get; set; }
     
@@ -143,7 +144,7 @@ public abstract unsafe class BaseUObjectTypeFactory
     
     private readonly object _createClassLock = new();
     
-    public bool CreateClass(string Package, string Name, int extraSize, Action<nint> ObjectConstructor, 
+    public bool CreateClass(string Package, string Name, int extraSize, Action<nint>? ObjectConstructor, 
         Action<IUClass> ClassConstructor, IUClass SuperClass, IUClass WithinClass, out IUClass? Out)
     {
         Out = null;
@@ -174,13 +175,15 @@ public abstract unsafe class BaseUObjectTypeFactory
             RegisterCppClass(packageName, classNameWithPrefix);
             _ProcessNewlyLoadedUObjects.Wrapper(new(), 1);
             Out = Factory.CreateUClass((nint)(*_pStaticClass));
+            Objects.GUObjectArray.AddToRootSet(Out.InternalIndex);
             ClassConstructor(Out);
             return true;
         }
     }
-    
-    public bool CreateClass<TObject>(string Package, string Name, Action<nint> ObjectConstructor, IUClass SuperClass,
-        IUClass WithinClass, out IUClass? Out) where TObject : unmanaged
+
+    public bool CreateClass<TObject>(string? Package, string Name, Action<nint>? ObjectConstructor,
+        Action<IUClass>? ClassConstructor, IUClass SuperClass, IUClass WithinClass, out IUClass? Out)
+        where TObject : unmanaged
     {
         Out = null;
         if (Marshal.SizeOf<TObject>() < SuperClass.PropertiesSize)
@@ -206,9 +209,14 @@ public abstract unsafe class BaseUObjectTypeFactory
                         return;
                     }
                 }
+                ClassConstructor?.Invoke(x);
             }, SuperClass, WithinClass, out Out);
         return funcResult && !postConstructFailed;
     }
+    
+    public bool CreateClass<TObject>(string Package, string Name, Action<nint>? ObjectConstructor, IUClass SuperClass,
+        IUClass WithinClass, out IUClass? Out) where TObject : unmanaged
+        => CreateClass<TObject>(Package, Name, ObjectConstructor, null, SuperClass, WithinClass, out Out);
     #endregion
     
     #region Create UPackage
@@ -230,21 +238,6 @@ public abstract unsafe class BaseUObjectTypeFactory
         Package = Factory.CreateUPackage(newObj.Ptr);
         Package.PackageFlags |= EPackageFlags.PKG_CompiledIn;
         return true;
-        /*
-        FPackageParams Params;
-        Params.NameUTF8 = Marshal.StringToHGlobalAnsi(Name);
-        Params.SingletonFuncArray = nint.Zero;
-        Params.NumSingletons = 0;
-        Params.PackageFlags = 0x10;
-        Params.BodyCRC = 0;
-        Params.DeclarationsCRC = 0;
-        var ppPackage = Marshal.AllocHGlobal(sizeof(nint));
-        _ConstructUPackage.Wrapper(ppPackage, (nint)(&Params));
-        var pPackage = *(nint*)ppPackage;
-        Package = pPackage != nint.Zero ? Factory.CreateUPackage(pPackage) : null;
-        Marshal.FreeHGlobal(Params.NameUTF8);
-        return Package != null;
-        */
     }
     
     #endregion
@@ -290,11 +283,13 @@ public abstract unsafe class BaseUObjectTypeFactory
     
     private readonly Dictionary<Type, CreateProperty> TypeToFPropertyField;
 
-    protected BaseUObjectTypeFactory(IUnrealFactory factory, IUnrealMemory memory, IUnrealClasses classes, BaseTypeFactory typeFactory)
+    protected BaseUObjectTypeFactory(IUnrealFactory factory, IUnrealMemory memory, IUnrealClasses classes,
+        IUnrealObjects objects, BaseTypeFactory typeFactory)
     {
         Factory = factory;
         Memory = memory;
         Classes = classes;
+        Objects = objects;
         TypeFactory = typeFactory;
 
         _factory_Static = Factory;
@@ -331,10 +326,8 @@ public unsafe class UObjectTypeFactory_UE4 : BaseUObjectTypeFactory
 
     private SHFunction<UObjectCompiledInDefer> _UObjectCompiledInDefer; // Add C++ UObject class, UE 4.27
     
-    public UObjectTypeFactory_UE4(IUnrealFactory factory,
-        IUnrealMemory memory,
-        IUnrealClasses classes,
-        BaseTypeFactory typeFactory) : base(factory, memory, classes, typeFactory)
+    public UObjectTypeFactory_UE4(IUnrealFactory factory, IUnrealMemory memory, IUnrealClasses classes,
+        IUnrealObjects objects, BaseTypeFactory typeFactory) : base(factory, memory, classes, objects, typeFactory)
     {
         
         _UObjectCompiledInDefer = new();
@@ -391,10 +384,8 @@ public unsafe class UObjectTypeFactory_UE5 : BaseUObjectTypeFactory
 
     private SHFunction<RegisterCompiledInInfo> _RegisterCompiledInInfo; // Add C++ UObject class, UE 5.0+
     
-    public UObjectTypeFactory_UE5(IUnrealFactory factory,
-        IUnrealMemory memory,
-        IUnrealClasses classes,
-        BaseTypeFactory typeFactory) : base(factory, memory, classes, typeFactory)
+    public UObjectTypeFactory_UE5(IUnrealFactory factory, IUnrealMemory memory, IUnrealClasses classes,
+        IUnrealObjects objects, BaseTypeFactory typeFactory) : base(factory, memory, classes, objects, typeFactory)
     {
         _RegisterCompiledInInfo = new();
     }
