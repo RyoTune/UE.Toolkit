@@ -23,6 +23,10 @@ public class UE4_27_2_P3R : UE5_4_4_ClairObscur
     public override BaseTypeFactory TypeFactory(IUnrealClasses classes)
         => new TypeFactory(Factory, Memory, classes, FlagsBuilder);
     
+    public override BaseUObjectTypeFactory UObjectTypeFactory(IUnrealClasses classes, IUnrealObjects objects, 
+        BaseTypeFactory typeFactory)
+        => new UObjectTypeFactory_UE4(Factory, Memory, classes, objects, typeFactory);
+    
     public override Type GetFText() => typeof(UE.Toolkit.Core.Types.Unreal.UE4_27_2.FText);
 
     public override unsafe int GetFTextSize() => sizeof(UE.Toolkit.Core.Types.Unreal.UE4_27_2.FText);
@@ -30,4 +34,16 @@ public class UE4_27_2_P3R : UE5_4_4_ClairObscur
     public override unsafe ISoftObjectPath IntoSoftObjectPath(nint ptr)
         => new UE.Toolkit.Core.Types.Unreal.UE4_27_2.SoftObjectPath(
             new((UE.Toolkit.Core.Types.Unreal.UE4_27_2.FSoftObjectPath*)ptr));
+    
+    public override unsafe ITransform CreateTransform(UE.Toolkit.Core.Types.Unreal.UE5_4_4.FTransform transform)
+    {
+        var pTransform = (UE.Toolkit.Core.Types.Unreal.UE4_27_2.FTransform*)Memory.Malloc(sizeof(UE.Toolkit.Core.Types.Unreal.UE4_27_2.FTransform), 16);
+        pTransform->Position = transform.Position.AsVector4();
+        pTransform->Rotation = transform.Rotation.AsQuaternion();
+        pTransform->Scale3D = transform.Scale3D.AsVector4();
+        return new UE.Toolkit.Core.Types.Unreal.UE4_27_2.Transform(new(pTransform));
+    }
+    
+    public override IRegisterBlueprintMethods CreateRegisterBlueprintMethods()
+        => new RegisterBlueprintMethodsIoStoreUE4();
 }

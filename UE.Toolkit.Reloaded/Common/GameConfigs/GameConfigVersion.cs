@@ -8,7 +8,7 @@ public enum GameConfigVersion
 {
     Auto,
     
-    [Display(Name = "UE 5.4.4 (Clair Obscur)")]
+    [Display(Name = "UE 5.4.4 (Persona 4 Revival)")]
     UE5_4_4_ClairObscur,
     
     [Display(Name = "UE 4.27.2 (Persona 3 Reload)")]

@@ -8,7 +8,7 @@ public interface IUObject : IPtr
 {
     nint VTable { get; }
     
-    EObjectFlags ObjectFlags { get; }
+    EObjectFlags ObjectFlags { get; set; }
     
     int InternalIndex { get; }
     
@@ -51,7 +51,7 @@ public abstract unsafe class BaseUObject<TUObjectBase>(nint ptr, IUnrealFactory 
     public nint Ptr => (nint)_self;
     
     public abstract nint VTable { get; }
-    public abstract EObjectFlags ObjectFlags { get; }
+    public abstract EObjectFlags ObjectFlags { get; set; }
     public abstract int InternalIndex { get; }
     public abstract IUClass ClassPrivate { get; }
     public abstract FName NamePrivate { get; }
@@ -68,14 +68,7 @@ public abstract unsafe class BaseUObject<TUObjectBase>(nint ptr, IUnrealFactory 
     public ProcessEventResult ProcessEvent(string Name, List<IFunctionParam> Params, out IFunctionParam? Return)
     {
         Return = null;
-        // var Function = ClassPrivate.GetFunction(Name);
-        var CurrentClass = ClassPrivate;
-        IUFunction? Function = null;
-        while (Function == null && CurrentClass != null)
-        {
-            Function = CurrentClass.GetFunction(Name);
-            CurrentClass = CurrentClass.GetSuperClass();
-        }
+        var Function = ClassPrivate.GetFunction(Name, true);
         if (Function == null)
         {
             return ProcessEventResult.CouldNotFindFunction;

@@ -39,7 +39,7 @@ public interface IUnrealFactory
     IUField CreateUField(nint ptr);
     IUStruct CreateUStruct(nint ptr);
     IUUserDefinedEnum CreateUUserDefinedEnum(nint ptr);
-    // IUPackage CreateUPackage(nint ptr); 
+    IUPackage CreateUPackage(nint ptr); 
     IUFunction CreateUFunction(nint ptr);
     IICppStructOps CreateICppStructOps(IntPtr ptr);
     
@@ -48,6 +48,7 @@ public interface IUnrealFactory
     IFFieldVariant CreateFFieldVariant(nint ptr);
 
     IFStructParams CreateFStructParams(nint ptr);
+    IFClassParams CreateFClassParams(nint ptr);
     IFPropertyParams CreateFPropertyParams(nint ptr);
     IFGenericPropertyParams CreateFGenericPropertyParams(nint ptr);
 
@@ -57,4 +58,9 @@ public interface IUnrealFactory
     
     IFStaticConstructObjectParameters CreateFStaticConstructObjectParameters();
     IFActorSpawnParameters CreateFActorSpawnParameters();
+
+    IFObjectInitializer CreateFObjectInitializer(nint ptr);
+    IFFrame CreateFFrame(nint ptr);
+    
+    int WorldListOffset { get; set; }
 }

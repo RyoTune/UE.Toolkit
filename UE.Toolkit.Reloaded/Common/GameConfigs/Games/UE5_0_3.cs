@@ -21,6 +21,10 @@ public class UE5_0_3 : UE5_4_4_ClairObscur
     public override BaseTypeFactory TypeFactory(IUnrealClasses classes)
         => new UE.Toolkit.Reloaded.Reflection.UE4_27_2.TypeFactory(Factory, Memory, classes, FlagsBuilder);
     
+    public virtual BaseUObjectTypeFactory UObjectTypeFactory(IUnrealClasses classes, IUnrealObjects objects, 
+        BaseTypeFactory typeFactory)
+        => new UObjectTypeFactory_UE5_Legacy(Factory, Memory, classes, objects, typeFactory);
+    
     public override Type GetFText() => typeof(UE.Toolkit.Core.Types.Unreal.UE4_27_2.FText);
 
     public override unsafe int GetFTextSize() => sizeof(UE.Toolkit.Core.Types.Unreal.UE4_27_2.FText);
@@ -28,4 +32,7 @@ public class UE5_0_3 : UE5_4_4_ClairObscur
     public override unsafe ISoftObjectPath IntoSoftObjectPath(nint ptr)
         => new UE.Toolkit.Core.Types.Unreal.UE4_27_2.SoftObjectPath(
             new((UE.Toolkit.Core.Types.Unreal.UE4_27_2.FSoftObjectPath*)ptr));
+    
+    public override IRegisterBlueprintMethods CreateRegisterBlueprintMethods()
+        => new RegisterBlueprintMethodsIoStoreUE4();
 }

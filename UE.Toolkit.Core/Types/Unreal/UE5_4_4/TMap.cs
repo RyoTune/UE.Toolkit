@@ -26,6 +26,24 @@ public unsafe struct TMap<InKeyType, InValueType>
     // public int NumFreeIndices;
     
     // From TSet (probably)
+    
+}
+
+/// <summary>
+///  TMap variant to use if you're storing it by-value. This prevents the rest of the TMap from getting cut off
+///  when copying. Usually it's better off to use TMap<InKeyType, InValueType>* instead.
+/// </summary>
+/// <typeparam name="InKeyType">Map key type</typeparam>
+/// <typeparam name="InValueType">Value key type</typeparam>
+[StructLayout(LayoutKind.Sequential, Size = 0x50)]
+public unsafe struct TMapDefaultLayout<InKeyType, InValueType>
+    where InKeyType : unmanaged
+    where InValueType : unmanaged
+{
+    // From TArray
+    public TMapElement<InKeyType, InValueType>* Elements; // Data
+    public int MapNum; // ArrayNum
+    public int MapMax; // ArrayMax
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -266,6 +284,24 @@ public class TMapElementAccessorEnumerator<TElemKey, TElemValue> : IEnumerator<P
 }
 
 /// <summary>
+/// Utility struct for freeing an unmanaged TMap. Used to free pointers in Map parameter for custom BP functions.
+/// </summary>
+[StructLayout(LayoutKind.Explicit, Size = 0x50)]
+public unsafe struct TMapDisposeHelper
+{
+    [FieldOffset(0x0)] public nint Elements;
+    [FieldOffset(0x20)] public nint BitArray;
+    [FieldOffset(0x40)] public nint Hashes;
+    
+    public void Dispose(IUnrealMemoryInternal Memory)
+    {
+        if (Elements != nint.Zero) Memory.Free(Elements);
+        if (BitArray != nint.Zero) Memory.Free(BitArray);
+        if (Hashes != nint.Zero) Memory.Free(Hashes);
+    }
+}
+
+/// <summary>
 /// <para>
 /// Maps a particular key to a particular value. This structure provides O(1) performance for finding objects. This requires that the
 /// type defined in <c>TElemKey</c> is <c>IMapHashable</c> (GetTypeHash in Unreal)
@@ -422,37 +458,45 @@ public unsafe class TMapDictionary<TElemKey, TElemValue> : IDictionary<TElemKey,
         BitAllocator.Clear();
     }
 
-    private TElemValue* TryGetLinear(TElemKey key)
+    private int TryGetIndexLinear(TElemKey key)
     {
-        if (Elements.Size == 0) return null;
         for (var i = 0; i < Elements.Size; i++)
         {
             if (Elements.GetKey(i).Equals(key))
             {
-                return Elements[i];
+                return i;
             }
         }
-        return null;
+        return -1;
     }
 
-    private TElemValue* TryGetByHash(TElemKey key)
+    private TElemValue* TryGetLinear(TElemKey key)
     {
-        TElemValue* value = null;
-        // Hash alloc doesn't exist for single element maps,
-        // so fallback to linear search
-        if (Hashes == null) return TryGetLinear(key);
+        var targetIndex = TryGetIndexLinear(key);
+        return targetIndex >= 0 ? Elements[targetIndex] : null;
+    }
+
+    private int TryGetIndexByHash(TElemKey key)
+    {
+        if (Hashes == null) return TryGetIndexLinear(key);
         var elementTarget = Hashes[key.GetTypeHash() & (HashSize - 1)];
         while (elementTarget != MapConstants.INVALID_HASH_ID)
         {
             if (Elements.GetKey(elementTarget).Equals(key))
             {
-                value = Elements[elementTarget];
-                break;
+                return elementTarget;
             }
             elementTarget = Elements.GetNextHashId(elementTarget);
         }
-        return value;
+        return -1;
     }
+
+    private TElemValue* TryGetByHash(TElemKey key)
+    {
+        var targetIndex = TryGetIndexByHash(key);
+        return targetIndex >= 0 ? Elements[targetIndex] : null;
+    }
+    
     private int GetBucketListTail(int HashIndex)
     {
         int currentIndex = Hashes[HashIndex];
@@ -546,7 +590,12 @@ public unsafe class TMapDictionary<TElemKey, TElemValue> : IDictionary<TElemKey,
 
     public void Add(TElemKey key, Ptr<TElemValue> value)
     {
-        if (ContainsKey(key)) return; // Don't allow duplicate keys
+        if (IndexOf(key, out var exist))
+        {
+            // Update the existing element in the map
+            Elements[exist] = value.Value;
+            return;
+        }
         if (Hashes == null && Elements.Size + 1 >= MapConstants.MIN_SIZE_FOR_HASH_LIST) Rehash(MapConstants.HASH_INITIAL_SIZE);
         else if (Hashes != null && Elements.Size == HashSize) Rehash(HashSize * 2);
         if (Elements.Size == Elements.Capacity) ResizeTo(CalculateNewArraySize());
@@ -577,7 +626,13 @@ public unsafe class TMapDictionary<TElemKey, TElemValue> : IDictionary<TElemKey,
 
     public void AddValue(TElemKey key, TElemValue value) => Add(key, new(&value));
 
-    public bool ContainsKey(TElemKey key) => Keys.Contains(key);
+    public bool IndexOf(TElemKey key, out int index)
+    {
+        index = TryGetIndexByHash(key);
+        return index >= 0;
+    }
+
+    public bool ContainsKey(TElemKey key) => TryGetIndexByHash(key) >= 0;
 
     public bool Remove(TElemKey key)
     {
@@ -895,35 +950,47 @@ public unsafe class TMapDynamicDictionary : IDisposable
         OwnsInstance = false;
         BitAllocator = new(BitAllocatorRaw, Allocator);
     }
+    
+    private int TryGetIndexLinear(IDynamicMapKey key)
+    {
+        for (var i = 0; i < Elements.Size; i++)
+        {
+            if (Elements.GetKey(i).Equals(key))
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
    
     // ValueType*
     private nint TryGetLinear(IDynamicMapKey key)
     {
-        if (Elements.Size == 0) return nint.Zero;
-        for (var i = 0; i < Elements.Size; i++)
-            if (Elements.GetKey(i).Equals(key))
-                return Elements.GetAddress(i);
-        return nint.Zero;
+        var targetIndex = TryGetIndexLinear(key);
+        return targetIndex >= 0 ? Elements.GetAddress(targetIndex) : nint.Zero;
     }
-
-    private nint TryGetByHash(IDynamicMapKey key)
+    
+    private int TryGetIndexByHash(IDynamicMapKey key)
     {
-        var value = nint.Zero;
-        // Hash alloc doesn't exist for single element maps,
-        // so fallback to linear search
-        if (Hashes == null) return TryGetLinear(key);
+        if (Hashes == null) return TryGetIndexLinear(key);
         var elementTarget = Hashes[key.GetTypeHash() & (HashSize - 1)];
         while (elementTarget != MapConstants.INVALID_HASH_ID)
         {
             if (Elements.GetKey(elementTarget).Equals(key))
             {
-                value = Elements.GetAddress(elementTarget);
-                break;
+                return elementTarget;
             }
             elementTarget = Elements.GetNextHashId(elementTarget);
         }
-        return value;
+        return -1;
+    } 
+
+    private nint TryGetByHash(IDynamicMapKey key)
+    {
+        var targetIndex = TryGetIndexByHash(key);
+        return targetIndex >= 0 ? Elements.GetAddress(targetIndex) : nint.Zero;
     }
+    
     private int GetBucketListTail(int HashIndex)
     {
         var currentIndex = Hashes[HashIndex];
@@ -940,10 +1007,21 @@ public unsafe class TMapDynamicDictionary : IDisposable
         pValue = new(TryGetByHash(key));
         return pValue != nint.Zero;
     }
+    
+    public bool IndexOf(IDynamicMapKey key, out int index)
+    {
+        index = TryGetIndexByHash(key);
+        return index >= 0;
+    }
 
     public void AddIndirect(IDynamicMapKey key, nint pNewItem)
     {
-        if (ContainsKey(key)) return; // Don't allow duplicate keys
+        if (IndexOf(key, out var exist))
+        {
+            // Update the existing element in the map
+            NativeMemory.Copy((void*)pNewItem, (void*)Elements.GetAddress(exist), (nuint)Elements.ValueType.DynSizeOf());
+            return;
+        }
         if (Hashes == null && Elements.Size + 1 >= MapConstants.MIN_SIZE_FOR_HASH_LIST) Rehash(MapConstants.HASH_INITIAL_SIZE);
         else if (Hashes != null && Elements.Size == HashSize) Rehash(HashSize * 2);
         if (Elements.Size == Elements.Capacity) ResizeTo(CalculateNewArraySize());
