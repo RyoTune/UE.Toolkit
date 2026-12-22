@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using UE.Toolkit.Core.Common;
 using UE.Toolkit.Core.Types.Interfaces;
@@ -85,6 +84,7 @@ public class UnrealFactory : BaseUnrealFactory
         => new FActorSpawnParameters_UE5_4_4(this);
     public override IFObjectInitializer CreateFObjectInitializer(nint ptr) => new UE4_27_2.FObjectInitializerUE4_27_2(ptr, this);
     public override IFFrame CreateFFrame(nint ptr) => new FFrame_UE5_4_4(ptr, this);
+    public override IFURL CreateFURL(nint ptr) => new FURL_UE5_4_4(ptr, this, Memory);
 }
 
 public unsafe class FOptionalProperty_UE5_4_4(nint ptr, IUnrealFactory factory)
@@ -877,4 +877,19 @@ public unsafe class FFrame_UE5_4_4(nint ptr, IUnrealFactory factory)
     }
     
     public IUFunction? CurrentNativeFunction => _self->CurrentNativeFunction != null ? _factory.CreateUFunction((nint)_self->CurrentNativeFunction) : null;
+}
+
+public unsafe class FURL_UE5_4_4(nint ptr, IUnrealFactory factory, IUnrealMemoryInternal memory)
+    : IFURL
+{
+    private readonly FURL* _self = (FURL*)ptr;
+    public nint Ptr => (nint)_self;
+    public string Protocol => _self->Protocol.ToString();
+    public string Host => _self->Host.ToString();
+    public int Port => _self->Port;
+    public int Valid => _self->Valid;
+    public string Map => _self->Map.ToString();
+    public string RedirectURL => _self->RedirectURL.ToString();
+    public TArrayList<FString> Op => _self->Op.ToManaged(memory);
+    public string Portal => _self->Portal.ToString();
 }

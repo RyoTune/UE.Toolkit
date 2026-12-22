@@ -45,4 +45,14 @@ public interface IUnrealState
     /// Called when UGameEngine::Tick is executed
     /// </summary>
     Action<IUObject, float, byte> OnGameEngineTick { get; set; }
+    
+    /// <summary>
+    /// Called before UGameEngine::LoadMap is called
+    /// </summary>
+    Action<IUObject, IFWorldContext, IFURL> OnPreLoadMap { get; set; }
+    
+    /// <summary>
+    /// Called after UGameEngine::LoadMap is called
+    /// </summary>
+    Action<IUObject, IFWorldContext> OnPostLoadMap { get; set; }
 }

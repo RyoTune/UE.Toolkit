@@ -24,6 +24,7 @@ UStruct:
   
 UGameEngine:
   Tick: 0x2f0
+  LoadMap: 0x4d8
   
 FGlobalImportStore:
   Packages: 0x10

@@ -106,6 +106,7 @@ public class UnrealFactory : BaseUnrealFactory
         => new FActorSpawnParameters_UE5_4_4(this);
     public override IFObjectInitializer CreateFObjectInitializer(nint ptr) => new UE4_27_2.FObjectInitializerUE4_27_2(ptr, this);
     public override IFFrame CreateFFrame(nint ptr) => new FFrame_UE5_2_1(ptr, this);
+    public override IFURL CreateFURL(nint ptr) => new FURL_UE5_4_4(ptr, this, Memory);
 }
 
 public unsafe class UScriptStruct_UE5_2_1(nint ptr, IUnrealFactory factory, IUnrealMemoryInternal memory)

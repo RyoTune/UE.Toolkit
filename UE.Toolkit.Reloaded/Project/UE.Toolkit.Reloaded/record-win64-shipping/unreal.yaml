@@ -22,3 +22,4 @@ UStruct:
   
 UGameEngine:
   Tick: 0x2b0
+  LoadMap: 0x470

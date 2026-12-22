@@ -37,6 +37,7 @@ using FStaticConstructObjectParameters = UE.Toolkit.Core.Types.Unreal.UE4_27_2.F
 using FStructParams = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FStructParams;
 using FStructProperty = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FStructProperty;
 using FWorldContext = UE.Toolkit.Core.Types.Unreal.UE4_27_2.FWorldContext;
+using FURL_UE5_4_4 = UE.Toolkit.Core.Types.Unreal.Factories.UE5_4_4.FURL_UE5_4_4;
 using UClass = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UClass;
 using UEngine = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UEngine;
 using UEnum = UE.Toolkit.Core.Types.Unreal.UE4_27_2.UEnum;
@@ -165,6 +166,8 @@ public class UnrealFactory : BaseUnrealFactory
         => new FActorSpawnParametersUE4_27_2(this);
 
     public override IFFrame CreateFFrame(nint ptr) => new FFrameUE4_27_2(ptr, this);
+    
+    public override IFURL CreateFURL(nint ptr) => new FURL_UE5_4_4(ptr, this, Memory);
 }
 
 public unsafe class FSetPropertyUE4_27_2(nint ptr, IUnrealFactory factory)

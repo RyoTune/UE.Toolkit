@@ -439,7 +439,7 @@ public unsafe class UObjectFunctionFactory
     {
         // Native call
         func = frame.CurrentNativeFunction;
-        if (func != null) return true;
+        if (func != null && !func.NamePrivate.ToString().StartsWith("ExecuteUbergraph")) return true;
         // Get funcptr from blueprint code
         if (frame.Code == nint.Zero) return false;
         var pFunc = *(nint*)(frame.Code - 8);

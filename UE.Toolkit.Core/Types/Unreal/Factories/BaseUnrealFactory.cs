@@ -120,6 +120,8 @@ public abstract class BaseUnrealFactory : IUnrealFactory
 
     public abstract IFObjectInitializer CreateFObjectInitializer(nint ptr);
     public abstract IFFrame CreateFFrame(nint ptr);
+    
+    public abstract IFURL CreateFURL(nint ptr);
 
     public virtual int WorldListOffset { get; set; } = -1;
 }

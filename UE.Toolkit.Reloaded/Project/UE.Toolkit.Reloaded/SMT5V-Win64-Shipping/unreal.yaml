@@ -22,6 +22,7 @@ UStruct:
   
 UGameEngine:
   Tick: 0x2b0
+  LoadMap: 0x470
   
 UWorld:
   WorldList: 0xc80

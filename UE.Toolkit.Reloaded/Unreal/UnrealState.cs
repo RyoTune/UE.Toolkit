@@ -66,6 +66,7 @@ public class UnrealState : IUnrealState
     }
 
     private int GameEngineTickOffset;
+    private int GameEngineLoadMapOffset;
     
     [Function(CallingConventions.Microsoft)]
     private delegate byte UGameEngine_Tick(nint self, float DeltaSeconds, byte bIdleMode);
@@ -80,21 +81,45 @@ public class UnrealState : IUnrealState
     }
 
     public Action<IUObject, float, byte> OnGameEngineTick { get; set; } = (_, _, _) => { };
+    
+    [Function(CallingConventions.Microsoft)]
+    private delegate byte UGameEngine_LoadMap(nint self, nint worldContext, nint url, nint pending, nint error);
 
-    private unsafe void TryHookUGameEngineTick(ToolkitUObject<UObjectBase> obj)
+    private byte UGameEngine_LoadMapImpl(nint self, nint worldContext, nint url, nint pending, nint error)
+    {
+        var selfObj = Factory.CreateUObject(self);
+        var context = Factory.CreateFWorldContext(worldContext);
+        var urlObj = Factory.CreateFURL(url);
+        OnPreLoadMap(selfObj, context, urlObj);
+        var result = _UGameEngine_LoadMap!.OriginalFunction(self, worldContext, url, pending, error);
+        OnPostLoadMap(selfObj, context);
+        return result;
+    }
+
+    private IHook<UGameEngine_LoadMap>? _UGameEngine_LoadMap;
+    
+    public Action<IUObject, IFWorldContext, IFURL> OnPreLoadMap { get; set; } = (_, _, _) => { };
+    public Action<IUObject, IFWorldContext> OnPostLoadMap { get; set; } = (_, _) => { };
+
+    private unsafe void TryHookUGameEngineFunctions(ToolkitUObject<UObjectBase> obj)
     {
         if (!Classes.GetClassInfoFromName("UGameEngine", out var gameEngine))
         {
             Log.Error("Could not retrieve class information for UGameEngine!");
-            Objects.OnObjectLoaded -= TryHookUGameEngineTick;
+            Objects.OnObjectLoaded -= TryHookUGameEngineFunctions;
             return;
         }
 
         if (gameEngine!.ClassDefaultObject == null) return;
-        var funcPtr = *(nint*)(gameEngine.ClassDefaultObject.VTable + GameEngineTickOffset);
-        Log.Information($"Found UGameEngine::Tick at 0x{funcPtr:x}");
-        _UGameEngine_Tick ??= Hooks.CreateHook<UGameEngine_Tick>(UGameEngine_TickImpl, funcPtr).Activate();
-        Objects.OnObjectLoaded -= TryHookUGameEngineTick;
+        var pTick = *(nint*)(gameEngine.ClassDefaultObject.VTable + GameEngineTickOffset);
+        Log.Information($"Found UGameEngine::Tick at 0x{pTick:x}");
+        _UGameEngine_Tick ??= Hooks.CreateHook<UGameEngine_Tick>(UGameEngine_TickImpl, pTick).Activate();
+        
+        var pLoadMap = *(nint*)(gameEngine.ClassDefaultObject.VTable + GameEngineLoadMapOffset);
+        Log.Information($"Found UGameEngine::LoadMap at 0x{pLoadMap:x}");
+        _UGameEngine_LoadMap ??= Hooks.CreateHook<UGameEngine_LoadMap>(UGameEngine_LoadMapImpl, pLoadMap).Activate();
+        
+        Objects.OnObjectLoaded -= TryHookUGameEngineFunctions;
     }
 
     public UnrealState(IUnrealFactory _Factory, IUnrealClasses _Classes, IUnrealObjects _Objects, IReloadedHooks _Hooks)
@@ -108,6 +133,8 @@ public class UnrealState : IUnrealState
         
         Project.Settings.UsingSetting<int>(Constants.UnrealIniId, "Tick", "UGameEngine", 
             value => GameEngineTickOffset = value);
-        Objects.OnObjectLoaded += TryHookUGameEngineTick;
+        Project.Settings.UsingSetting<int>(Constants.UnrealIniId, "LoadMap", "UGameEngine", 
+            value => GameEngineLoadMapOffset = value);
+        Objects.OnObjectLoaded += TryHookUGameEngineFunctions;
     }
 }
