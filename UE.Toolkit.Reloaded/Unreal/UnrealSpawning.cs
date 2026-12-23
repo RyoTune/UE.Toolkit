@@ -18,6 +18,14 @@ public class UnrealSpawning : IUnrealSpawning
 
     private delegate nint StaticConstructObject_Internal(nint pParams);
 
+    private unsafe nint StaticConstructObject_InternalImpl(nint pParams)
+    {
+        var result = _StaticConstructObjectInternal.Hook.OriginalFunction(pParams);
+        if (result != nint.Zero)
+            UnrealObjects._onObjectConstructed?.Invoke(new((UObjectBase*)result));
+        return result;
+    }
+
     private SHFunction<StaticConstructObject_Internal> _StaticConstructObjectInternal;
 
     private delegate nint UWorld_SpawnActor(nint pSelf, nint pActorClass, nint pTransform, nint spawnParams);
@@ -108,7 +116,7 @@ public class UnrealSpawning : IUnrealSpawning
         Strings = strings;
 
         _SpawnActor = new();
-        _StaticConstructObjectInternal = new();
+        _StaticConstructObjectInternal = new(StaticConstructObject_InternalImpl);
         _StaticLoadObject = new();
     }
 }

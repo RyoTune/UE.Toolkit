@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using UE.Toolkit.Core.Common;
+using UE.Toolkit.Core.Types.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.Factories;
 using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
 using UE.Toolkit.Core.Types.Unreal.UE5_4_4;
@@ -32,6 +33,7 @@ public unsafe class UnrealObjects : IUnrealObjects
     
     private static Action<nint>? _onObjectLoaded;
     private static Action<nint>? _onObjectDestroy;
+    internal static Action<nint>? _onObjectConstructed;
     
     internal Action<IUClass> _addToClassList;
 
@@ -76,11 +78,14 @@ public unsafe class UnrealObjects : IUnrealObjects
 
         _onObjectLoaded += objPtr => OnObjectLoaded?.Invoke(new((UObjectBase*)objPtr));
         _onObjectDestroy += objPtr => OnObjectBeginDestroy?.Invoke(new((UObjectBase*)objPtr));
+        _onObjectConstructed += objPtr => OnObjectConstructed?.Invoke(new((UObjectBase*)objPtr));
     }
 
     public Action<ToolkitUObject<UObjectBase>>? OnObjectLoaded { get; set; }
 
     public Action<ToolkitUObject<UObjectBase>>? OnObjectBeginDestroy { get; set; }
+    
+    public Action<ToolkitUObject<UObjectBase>>? OnObjectConstructed { get; set; }
 
     public IUObjectArray GUObjectArray { get; private set; } = null!;
 
@@ -90,44 +95,58 @@ public unsafe class UnrealObjects : IUnrealObjects
         var Name = typeof(TObject).Name;
         return Name.EndsWith("_Repr") ? Name[1..^5] : Name[1..];
     }
+    
+    private void AddToCallback(Action<nint> func, ObjectLoadTarget target)
+    {
+        switch (target)
+        {
+            case ObjectLoadTarget.StaticConstructObject:
+                _onObjectConstructed += func;
+                break;
+            case ObjectLoadTarget.PostLoadSubobjects:
+            default:
+                _onObjectLoaded += func;
+                break;
+        }
+    }
 
-    public void OnObjectLoadedByName<TObject>(string objName, Action<ToolkitUObject<TObject>> callback)
+    public void OnObjectLoadedByName<TObject>(string objName, Action<ToolkitUObject<TObject>> callback, ObjectLoadTarget target)
         where TObject : unmanaged
     {
         var ansiNameBytes = Marshal.StringToHGlobalAnsi(objName);
-        _onObjectLoaded += objPtr =>
+        AddToCallback(objPtr =>
         {
             if (((UObjectBase*)objPtr)->NamePrivate.ToSpanAnsi()
                 .SequenceEqual(new((void*)ansiNameBytes, objName.Length)))
             {
                 callback(new((TObject*)objPtr));
             }
-        };
+        }, target);
     }
 
-    public void OnObjectLoadedByName<TObject>(Action<ToolkitUObject<TObject>> callback)
-        where TObject : unmanaged => OnObjectLoadedByName(GetObjectTypeName<TObject>(), callback);
+    public void OnObjectLoadedByName<TObject>(Action<ToolkitUObject<TObject>> callback, ObjectLoadTarget target)
+        where TObject : unmanaged => OnObjectLoadedByName(GetObjectTypeName<TObject>(), callback, target);
 
-    public void OnObjectLoadedByClass<TObject>(string objClass, Action<ToolkitUObject<TObject>> callback)
+    public void OnObjectLoadedByClass<TObject>(string objClass, Action<ToolkitUObject<TObject>> callback, ObjectLoadTarget target)
         where TObject : unmanaged
     {
-        _onObjectLoaded += objPtr =>
+        AddToCallback(objPtr =>
         {
             if (((UObjectBase*)objPtr)->IsChildOf(objClass)) callback(new((TObject*)objPtr));
-        };
+        }, target);
     }
 
-    public void OnObjectLoadedByClass<TObject>(Action<ToolkitUObject<TObject>> callback)
-        where TObject : unmanaged => OnObjectLoadedByClass(GetObjectTypeName<TObject>(), callback);
+    public void OnObjectLoadedByClass<TObject>(Action<ToolkitUObject<TObject>> callback, ObjectLoadTarget target)
+        where TObject : unmanaged => OnObjectLoadedByClass(GetObjectTypeName<TObject>(), callback, target);
     
-    public void OnObjectLoadedByPath<TObject>(string objectPath, Action<ToolkitUObject<TObject>> callback)
+    public void OnObjectLoadedByPath<TObject>(string objectPath, Action<ToolkitUObject<TObject>> callback, ObjectLoadTarget target)
         where TObject : unmanaged
     {
-        _onObjectLoaded += objPtr =>
+        AddToCallback(objPtr =>
         {
             if (string.Equals(ToolkitUtils.GetPathName(objPtr), objectPath, StringComparison.InvariantCultureIgnoreCase))
                 callback(new((TObject*)objPtr));
-        };
+        }, target);
     }
     
     private void ForEachObject(Func<IUObject, bool> Callback)

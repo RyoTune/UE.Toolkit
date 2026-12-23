@@ -13,7 +13,8 @@ namespace UE.Toolkit.Interfaces;
 public interface IUnrealObjects : IObjectCreator
 {
     /// <summary>
-    /// Notify on the creation of any object.
+    /// Notify when an object calls UObject::PostLoadSubobjects. Note that not all functions do this, so it's
+    /// recommended to use OnObjectConstructed.
     /// </summary>
     Action<ToolkitUObject<UObjectBase>>? OnObjectLoaded { get; set; }
     
@@ -23,10 +24,15 @@ public interface IUnrealObjects : IObjectCreator
     Action<ToolkitUObject<UObjectBase>>? OnObjectBeginDestroy { get; set; }
     
     /// <summary>
+    /// Notify when an object has been constructed.
+    /// </summary>
+    Action<ToolkitUObject<UObjectBase>>? OnObjectConstructed { get; set; }
+    
+    /// <summary>
     /// Gets the global UObject array.
     /// </summary>
     IUObjectArray GUObjectArray { get; }
-    
+
     /// <summary>
     /// Listen for an object's creation of the given name.
     /// </summary>
@@ -35,6 +41,17 @@ public interface IUnrealObjects : IObjectCreator
     /// <typeparam name="TObject">Object type.</typeparam>
     /// <remarks>Implemented as a hook on <c>UObject::PostLoadSubobjects</c>, allowing for editing object data before use.</remarks>
     void OnObjectLoadedByName<TObject>(string objName, Action<ToolkitUObject<TObject>> callback)
+        where TObject : unmanaged => OnObjectLoadedByName(objName, callback, ObjectLoadTarget.PostLoadSubobjects);
+    
+    /// <summary>
+    /// Listen for an object's creation of the given name.
+    /// </summary>
+    /// <param name="objName">Object name.</param>
+    /// <param name="callback">Callback given each object instance.</param>
+    /// <param name="target">When in the creation process to execute the callback</param>
+    /// <typeparam name="TObject">Object type.</typeparam>
+    /// <remarks>Implemented as a hook on <c>UObject::PostLoadSubobjects</c>, allowing for editing object data before use.</remarks>
+    void OnObjectLoadedByName<TObject>(string objName, Action<ToolkitUObject<TObject>> callback, ObjectLoadTarget target)
         where TObject : unmanaged;
 
     /// <summary>
@@ -44,8 +61,18 @@ public interface IUnrealObjects : IObjectCreator
     /// <typeparam name="TObject">Object name and type.</typeparam>
     /// <remarks>Implemented as a hook on <c>UObject::PostLoadSubobjects</c>, allowing for editing object data before use.</remarks>
     void OnObjectLoadedByName<TObject>(Action<ToolkitUObject<TObject>> callback)
+        where TObject : unmanaged => OnObjectLoadedByName(callback, ObjectLoadTarget.PostLoadSubobjects);
+
+    /// <summary>
+    /// Listen for an object's creation of the given name.
+    /// </summary>
+    /// <param name="callback">Callback given each object instance.</param>
+    /// <param name="target">When in the creation process to execute the callback</param>
+    /// <typeparam name="TObject">Object name and type.</typeparam>
+    /// <remarks>Implemented as a hook on <c>UObject::PostLoadSubobjects</c>, allowing for editing object data before use.</remarks>
+    void OnObjectLoadedByName<TObject>(Action<ToolkitUObject<TObject>> callback, ObjectLoadTarget target)
         where TObject : unmanaged;
-    
+
     /// <summary>
     /// Listen for an object's creation of the given class.
     /// </summary>
@@ -53,6 +80,16 @@ public interface IUnrealObjects : IObjectCreator
     /// <typeparam name="TObject">Object class type.</typeparam>
     /// <remarks>Implemented as a post-hook on <c>UObject::PostLoadSubobjects</c>, allowing for editing object data before use.</remarks>
     void OnObjectLoadedByClass<TObject>(Action<ToolkitUObject<TObject>> callback)
+        where TObject : unmanaged => OnObjectLoadedByClass(callback, ObjectLoadTarget.PostLoadSubobjects);
+    
+    /// <summary>
+    /// Listen for an object's creation of the given class.
+    /// </summary>
+    /// <param name="callback">Callback given each object instance.</param>
+    /// <param name="target">When in the creation process to execute the callback</param>
+    /// <typeparam name="TObject">Object class type.</typeparam>
+    /// <remarks>Implemented as a post-hook on <c>UObject::PostLoadSubobjects</c>, allowing for editing object data before use.</remarks>
+    void OnObjectLoadedByClass<TObject>(Action<ToolkitUObject<TObject>> callback, ObjectLoadTarget target)
         where TObject : unmanaged;
     
     /// <summary>
@@ -64,8 +101,19 @@ public interface IUnrealObjects : IObjectCreator
     /// <typeparam name="TObject">Object type.</typeparam>
     /// <remarks>Implemented as a post-hook on <c>UObject::PostLoadSubobjects</c>, allowing for editing object data before use.</remarks>
     void OnObjectLoadedByClass<TObject>(string objClass, Action<ToolkitUObject<TObject>> callback)
+        where TObject : unmanaged => OnObjectLoadedByClass(objClass, callback, ObjectLoadTarget.PostLoadSubobjects);
+
+    /// <summary>
+    /// Listen for an object's creation of the given class.<br/>
+    /// Class name should include the expected type prefix: UObjects = U,  AActors = A, Structs = F
+    /// </summary>
+    /// <param name="objClass">Class name.</param>
+    /// <param name="callback">Callback given each object instance.</param>
+    /// <typeparam name="TObject">Object type.</typeparam>
+    /// <remarks>Implemented as a post-hook on <c>UObject::PostLoadSubobjects</c>, allowing for editing object data before use.</remarks>
+    void OnObjectLoadedByClass<TObject>(string objClass, Action<ToolkitUObject<TObject>> callback, ObjectLoadTarget target)
         where TObject : unmanaged;
-    
+
     /// <summary>
     /// Listen for an object's creation of the given path.
     /// </summary>
@@ -74,6 +122,16 @@ public interface IUnrealObjects : IObjectCreator
     /// <typeparam name="TObject">Object type.</typeparam>
     /// <remarks>Implemented as a hook on <c>UObject::PostLoadSubobjects</c>, allowing for editing object data before use.</remarks>
     void OnObjectLoadedByPath<TObject>(string objectPath, Action<ToolkitUObject<TObject>> callback)
+        where TObject : unmanaged => OnObjectLoadedByPath(objectPath, callback, ObjectLoadTarget.PostLoadSubobjects);
+    
+    /// <summary>
+    /// Listen for an object's creation of the given path.
+    /// </summary>
+    /// <param name="objectPath">Object path.</param>
+    /// <param name="callback">Callback given each object instance.</param>
+    /// <typeparam name="TObject">Object type.</typeparam>
+    /// <remarks>Implemented as a hook on <c>UObject::PostLoadSubobjects</c>, allowing for editing object data before use.</remarks>
+    void OnObjectLoadedByPath<TObject>(string objectPath, Action<ToolkitUObject<TObject>> callback, ObjectLoadTarget target)
         where TObject : unmanaged;
     
     /// <summary>
