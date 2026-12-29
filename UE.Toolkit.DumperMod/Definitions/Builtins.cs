@@ -106,6 +106,7 @@ public abstract class ObjectImpl(IUObject inner)
         // Denshattack: Dumper dies when calling string.Split on "?" name.  A valid FName and C# string was
         // constructed from the respective FNameEntry in GFNamePool so ????
         if (name == "?") return "Question"; // Rocky from Project Hail Mary
+        
         var parts = name.Split('_');
         if (parts.Last().Length == 32 && parts.Length > 2)
         {
@@ -114,6 +115,7 @@ public abstract class ObjectImpl(IUObject inner)
             if (name == string.Empty) name = "EMPTY";
         }
 
+        name = name.Replace('　', '_');
         name = name.Replace(' ', '_');
         name = name.Replace('-', '_');
         name = name.Replace('/', '_');
@@ -128,7 +130,10 @@ public abstract class ObjectImpl(IUObject inner)
         name = name.Replace(":", "_");
         name = name.Replace(".", "_");
         name = name.Replace("%", "_");
+        name = name.Replace("=", "_");
         //name = name.Replace('>', '_');
+        // "lock" is a reserved keyword
+        if (name == "lock") return "Lock";
         if (name == "object") name = "_object";
         if (name == "_") return "Underscore";
 
