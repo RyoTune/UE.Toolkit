@@ -27,8 +27,12 @@ public class NodeFactory(IUnrealObjects objects, IUnrealMemoryInternal memory,
         };
     }
     
-    public unsafe IFieldNode Create(IFProperty property, nint fieldPtr)
+    public unsafe IFieldNode Create(IFProperty property, nint fieldPtr, bool ignoreArrayDim = false)
     {
+        if (!ignoreArrayDim && property.ArrayDim != 1)
+        {
+            return new InlineArrayNode(property, fieldPtr, this);
+        }
         var className = property.ClassPrivate.Name;
         return className switch
         {
