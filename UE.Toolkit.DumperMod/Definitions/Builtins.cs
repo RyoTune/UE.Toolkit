@@ -25,6 +25,7 @@ public class Builtins(IUnrealEssentials essentials, IModConfig modConfig)
                 "UE.Toolkit.Core.Types.Unreal.Factories",
                 "UE.Toolkit.Core.Types.Unreal.Factories.Interfaces",
                 "UE.Toolkit.Core.Types.Unreal.Common.FunctionParam",
+                "UE.Toolkit.Core.Types.Unreal.Common.GeneratedTypes",
             ]);
         var VerParts = Essentials.GetEngineVersion().Split("-")[^1].Split(".");
         // FText definition is different for versions below UE 5.4
@@ -180,13 +181,11 @@ public abstract class ObjectImpl(IUObject inner)
         return name;
     }
     
+    // (Returns a reference type)
     public static bool IsNullableProperty(IFProperty prop)
-    {
-        var className = prop.ClassPrivate.Name;
-        return className switch
+        => prop.ClassPrivate.Name switch
         {
             "ClassProperty" or "ClassPtrProperty" or "ObjectProperty" => true,
             _ => false
         };
-    }
 }

@@ -68,3 +68,44 @@ public class ArrayNode(IFArrayProperty property, nint value, NodeFactory factory
         Log.Verbose($"{nameof(ArrayNode)} || Field '{property.NamePrivate}' node consumed.");
     }
 }
+
+public class InlineArrayNode(IFProperty property, nint value, NodeFactory factory) : IFieldNode
+{
+    private IFProperty Property => property;
+    private nint Value => value;
+    private NodeFactory Factory => factory;
+    public void ConsumeNode(XmlReader reader)
+    {
+        // Get any item nodes.
+        using var subReader = reader.ReadSubtree();
+        subReader.MoveToContent();
+        
+        while (subReader.Read())
+        {
+            if (subReader.NodeType != XmlNodeType.Element) continue;
+            if (subReader.Name != WriterConstants.ItemTag) throw new($"Only '{WriterConstants.ItemTag}' elements can be directly inside an array. Found: {subReader.Name}");
+            
+            var id = subReader.GetAttribute(WriterConstants.ItemIdAttr);
+            if (id == null)
+            {
+                Log.Error($"{nameof(ArrayNode)} || '{WriterConstants.ItemTag}' is missing an ID.");
+                break;
+            }
+
+            if (!int.TryParse(id, out var itemIdx))
+            {
+                Log.Warning($"{nameof(InlineArrayNode)} || Invalid ID: {id}");
+                break;
+            }
+            if (itemIdx <= 0 || itemIdx > Property.ArrayDim)
+            {
+                Log.Warning($"{nameof(InlineArrayNode)} || ID must be between 1 and {Property.ArrayDim}");
+                break;
+            }
+            var itemPtr = (itemIdx - 1) * Property.ElementSize + Value;
+            Factory.Create(Property, itemPtr, true).ConsumeNode(subReader);
+        }
+        
+        Log.Verbose($"{nameof(InlineArrayNode)} || Field '{property.NamePrivate}' node consumed.");
+    }
+}

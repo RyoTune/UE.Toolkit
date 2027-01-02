@@ -3,25 +3,55 @@ using UE.Toolkit.Core.Types.Unreal.Factories.Interfaces;
 
 namespace UE.Toolkit.DumperMod.Definitions;
 
-public abstract class BasePropertyDefintion(string name, int size, int offset, Func<string> propTypeName) : ISerializable
+public abstract class BasePropertyDefintion(string name, int size, int offset, Func<string> propTypeName, int arrayDim)
+    : ISerializable
 {
     public string Name { get; set; } = name;
     public int Size { get; set; } = size;
     public int Offset { get; set; } = offset;
     public Func<string> PropTypeName { get; } = propTypeName;
+    public int ArrayDim { get; } = arrayDim;
     
     public abstract string Serialize(Context context);
+    
+    protected bool IsCSharpPrimitiveType(string propName)
+        => propName switch
+        {
+            "bool" or "byte" or "short" or "int" or "long" or "ushort" or "uint" or "ulong" or "float"
+                or "double" => true,
+            _ => false
+        };
 }
 
-public class PropertyStructDefinition(string name, int size, int offset, Func<string> propTypeName) 
-    : BasePropertyDefintion(name, size, offset, propTypeName)
+public class PropertyStructDefinition(string name, int size, int offset, Func<string> propTypeName, int arrayDim) 
+    : BasePropertyDefintion(name, size, offset, propTypeName, arrayDim)
 {
-    public override string Serialize(Context context) => $"[FieldOffset(0x{Offset:X})] public {PropTypeName()} {Name}; // Size: 0x{Size:X}";
+    public override string Serialize(Context context)
+    {
+        var sb = new StringBuilder();
+        var bIsPrimitive = IsCSharpPrimitiveType(PropTypeName());
+        sb.Append($"[FieldOffset(0x{Offset:X})] public");
+        if (arrayDim != 1 && bIsPrimitive)
+        {
+            sb.Append(" fixed");
+        }
+        sb.Append($" {PropTypeName()} {Name}");
+        if (arrayDim != 1 && bIsPrimitive)
+        {
+            sb.Append($"[{arrayDim}]");
+        }
+        sb.Append($"; // Size: 0x{(Size * arrayDim):X}");
+        if (arrayDim != 1 && !bIsPrimitive)
+        {
+            sb.Append($", Array Size: 0x{arrayDim:X}");
+        }
+        return sb.ToString();
+    }
 }
 
 public class PropertyClassDefinition(string name, string rawName, int size, int offset, Func<string> propTypeName,
-    Func<string, string, string> accessor, Func<string, string, string>? mutator, bool isNullable) 
-    : BasePropertyDefintion(name, size, offset, propTypeName)
+    int arrayDim, Func<string, string, string> accessor, Func<string, string, string>? mutator, bool isNullable) 
+    : BasePropertyDefintion(name, size, offset, propTypeName, arrayDim)
 {
     private string RawName => rawName;
     private Func<string, string, string> Accessor => accessor;
@@ -32,7 +62,9 @@ public class PropertyClassDefinition(string name, string rawName, int size, int 
         var propName = Name;
         if (propName == "Inner") propName += "_";
         var sb = new StringBuilder();
-        sb.AppendLine($"\tpublic unsafe {PropTypeName()}{(isNullable ? "?" : string.Empty)} {propName}");
+        var typeNameBase = PropTypeName();
+        var typeName = (arrayDim != 1 && typeNameBase[^1] == '*' ? typeNameBase[..^1] : typeNameBase) + (isNullable ? "?" : string.Empty);
+        sb.AppendLine($"\tpublic unsafe {(arrayDim != 1 ? isNullable ? $"UObjectList<{typeName}>" : $"Span<{typeName}>" : $"{typeName}")} {propName}");
         sb.AppendLine("\t{");
         sb.AppendLine($"\t\t{Accessor(Name, RawName)}");
         if (Mutator != null) sb.AppendLine($"\t\t{Mutator(Name, RawName)}");
@@ -43,7 +75,7 @@ public class PropertyClassDefinition(string name, string rawName, int size, int 
 
 public abstract class BasePropertyFactory(Context context)
 {
-    protected virtual bool AllowGenerationForProperty(IFProperty prop) => true;
+    protected virtual bool AllowGenerationForProperty(IFProperty _) => true;
     
     public List<BasePropertyDefintion> ResolveProperties(IEnumerable<IFProperty> propLink, int SuperStructEnd)
     {
@@ -55,6 +87,7 @@ public abstract class BasePropertyFactory(Context context)
             // object and so on.
             if (prop.Offset_Internal < SuperStructEnd) break;
             if (!AllowGenerationForProperty(prop)) continue;
+            
             var newProp = ResolveProperty(prop);
             if (newProp == null) continue;
             var duplicateNames = props.Count(x => x.Name == newProp.Name);
@@ -249,14 +282,10 @@ public abstract class BasePropertyFactory(Context context)
         }
     }
     
-    protected (string Name, int Size, int Offset, string ClassName) GetBaseInfo(IFProperty prop)
+    protected (string Name, int Size, int Offset, string ClassName, int arrayDim) GetBaseInfo(IFProperty prop)
     {
         var name = Builtins.SanitizeForTypename(Builtins.SanitizeName(prop.NamePrivate));
-        var size = prop.ElementSize;
-        var offset = prop.Offset_Internal;
-        var className = prop.ClassPrivate.Name;
-        // name = Builtins.SanitizeForParam(name);
-        return (name, size, offset, className);
+        return (name, prop.ElementSize, prop.Offset_Internal, prop.ClassPrivate.Name, prop.ArrayDim);
     }
 }
 
@@ -264,9 +293,9 @@ public class PropertyStructFactory(Context context) : BasePropertyFactory(contex
 {
     protected override BasePropertyDefintion? ResolveProperty(IFProperty prop)
     {
-        var (name, size, offset, _) = GetBaseInfo(prop);
+        var (name, size, offset, _, arrayDim) = GetBaseInfo(prop);
         var typename = GetPropTypenameStruct(prop, false);
-        return typename != null ? new PropertyStructDefinition(name, size, offset, typename) : null;
+        return typename != null ? new PropertyStructDefinition(name, size, offset, typename, arrayDim) : null;
     }
 }
 
@@ -281,13 +310,21 @@ public class PropertyClassFactory(Context context) : BasePropertyFactory(context
             case "ByteProperty" or "Int8Property" or "Int16Property" or "UInt16Property" or "IntProperty"
                 or "UInt32Property" or "Int64Property" or "UInt64Property" or "FloatProperty" or "DoubleProperty"
                 or "NameProperty" or "EnumProperty" :
-                return (_, raw) => $"get => *({getTypeName()}*)(Inner.Ptr + GetFieldOffset(\"{raw}\"));";
+                return prop.ArrayDim switch
+                {
+                    1 => (_, raw) => $"get => *({getTypeName()}*)(Inner.Ptr + GetFieldOffset(\"{raw}\"));",
+                    var v => (_, raw) => $"get => new(({getTypeName()}*)(Inner.Ptr + GetFieldOffset(\"{raw}\")), {v});"
+                };
             // Pass by reference
             case "StructProperty" or "StrProperty" or "ArrayProperty" or "MapProperty"
                 or "SoftObjectProperty" or "SoftClassProperty" or "TextProperty"
-                or "WeakObjectProperty" or "SetProperty" or "DelegateProprety"
+                or "WeakObjectProperty" or "SetProperty" or "DelegateProperty"
                 or "MulticastInlineDelegateProperty" or "MulticastSparseDelegateProperty":
-                return (_, raw) => $"get => ({getTypeName()})(Inner.Ptr + GetFieldOffset(\"{raw}\"));";
+                return prop.ArrayDim switch
+                {
+                    1 => (_, raw) => $"get => ({getTypeName()})(Inner.Ptr + GetFieldOffset(\"{raw}\"));",
+                    var v => (_, raw) => $"get => new(({getTypeName()})(Inner.Ptr + GetFieldOffset(\"{raw}\")), {v});",
+                };
             case "BoolProperty":
                 var BoolProp = context.Factory.CreateFBoolProperty(prop.Ptr);
                 return (BoolProp.FieldMask == byte.MaxValue) switch
@@ -296,8 +333,30 @@ public class PropertyClassFactory(Context context) : BasePropertyFactory(context
                     false => (_, raw) => $"get => (*(byte*)(Inner.Ptr + GetFieldOffset(\"{raw}\")) & {BoolProp.FieldMask}) == 0;"
                 };
             case "ObjectProperty" or "ClassProperty" or "ClassPtrProperty":
-                return (_, raw) =>
-                    $"get => *(nint*)(Inner.Ptr + GetFieldOffset(\"{raw}\")) != nint.Zero ? new(Inner.GetFactory().CreateUObject(*(nint*)(Inner.Ptr + GetFieldOffset(\"{raw}\")))) : null;";
+                return prop.ArrayDim switch
+                {
+                    1 => (_, raw) =>
+                    {
+                        var sb = new StringBuilder();
+                        sb.AppendLine("get");
+                        sb.AppendLine("\t\t{");
+                        sb.AppendLine($"\t\t\tvar target = *(nint*)(Inner.Ptr + GetFieldOffset(\"{raw}\"));");
+                        sb.AppendLine(
+                            "\t\t\treturn target != nint.Zero ? new(Inner.GetFactory().CreateUObject(target)) : null;");
+                        sb.Append("\t\t}");
+                        return sb.ToString();
+                    },
+                    var v => (_, raw) =>
+                    {
+                        var sb = new StringBuilder();
+                        sb.AppendLine("get");
+                        sb.AppendLine("\t\t{");
+                        sb.AppendLine($"\t\t\tvar pTarget = Inner.Ptr + GetFieldOffset(\"{raw}\");");
+                        sb.AppendLine($"\t\t\treturn new(pTarget, Inner.GetFactory(), {v});");
+                        sb.Append("\t\t}");
+                        return sb.ToString();
+                    },
+                };
             default:
                 return (_, _) => $"get => throw new NotSupportedException(\"!! GET TODO {className} !!\");";
         }  
@@ -306,17 +365,18 @@ public class PropertyClassFactory(Context context) : BasePropertyFactory(context
     private Func<string, string, string>? GetPropMutator(IFProperty prop, Func<string> getTypeName)
     {
         var className = prop.ClassPrivate.Name;
+        // Every inline array type by pass by reference
         switch (className)
         {
             // Pass by value
             case "ByteProperty" or "Int8Property" or "Int16Property" or "UInt16Property" or "IntProperty"
                 or "UInt32Property" or "Int64Property" or "UInt64Property" or "FloatProperty" or "DoubleProperty"
                 or "NameProperty" or "EnumProperty":
-                return (_, raw) => $"set => *({getTypeName()}*)(Inner.Ptr + GetFieldOffset(\"{raw}\")) = value;";
+                return prop.ArrayDim == 1 ? (_, raw) => $"set => *({getTypeName()}*)(Inner.Ptr + GetFieldOffset(\"{raw}\")) = value;" : null;
             // Pass by reference, don't create mutator
             case "StructProperty" or "StrProperty" or "ArrayProperty" or "MapProperty"
                 or "SoftObjectProperty" or "SoftClassProperty" or "TextProperty"
-                or "WeakObjectProperty" or "SetProperty" or "DelegateProprety"
+                or "WeakObjectProperty" or "SetProperty" or "DelegateProperty"
                 or "MulticastInlineDelegateProperty" or "MulticastSparseDelegateProperty":
                 return null;
             case "BoolProperty":
@@ -327,7 +387,7 @@ public class PropertyClassFactory(Context context) : BasePropertyFactory(context
                     false => (param, raw) => $"set => *(byte*)(Inner.Ptr + GetFieldOffset(\"{raw}\")) ^= (byte)(Convert.ToByte({param} != value) * {BoolProp.FieldMask});"
                 };
             case "ObjectProperty" or "ClassProperty" or "ClassPtrProperty":
-                return (_, raw) => $"set => *(nint*)(Inner.Ptr + GetFieldOffset(\"{raw}\")) = value?.Inner.Ptr ?? nint.Zero;";
+                return prop.ArrayDim == 1 ? (_, raw) => $"set => *(nint*)(Inner.Ptr + GetFieldOffset(\"{raw}\")) = value?.Inner.Ptr ?? nint.Zero;" : null;
             default:
                 return (_, _) => $"set => throw new NotSupportedException(\"!! SET TODO {className} !!\");";
         }
@@ -341,9 +401,9 @@ public class PropertyClassFactory(Context context) : BasePropertyFactory(context
             // Passed by reference
             case "StructProperty" or "StrProperty" or "ArrayProperty" or "MapProperty"
                 or "SoftObjectProperty" or "SoftClassProperty" or "TextProperty"
-                or "WeakObjectProperty" or "SetProperty" or "DelegateProprety"
+                or "WeakObjectProperty" or "SetProperty" or "DelegateProperty"
                 or "MulticastInlineDelegateProperty" or "MulticastSparseDelegateProperty":
-                return () => GetPropTypenameStruct(prop, true)() + "*";
+                return () => GetPropTypenameStruct(prop, true)!() + "*";
             case "ClassProperty" or "ClassPtrProperty":
                 return () => "UClass";
             case "ObjectProperty":
@@ -383,12 +443,12 @@ public class PropertyClassFactory(Context context) : BasePropertyFactory(context
     
     protected override BasePropertyDefintion? ResolveProperty(IFProperty prop)
     {
-        var (name, size, offset, _) = GetBaseInfo(prop);
+        var (name, size, offset, _, arrayDim) = GetBaseInfo(prop);
         var propTypename = GetPropTypenameClass(prop);
         // Cannot continue
         if (propTypename == null) return null;
         var getAccessor = GetPropAccessor(prop, propTypename);
         var getMutator = GetPropMutator(prop, propTypename);
-        return new PropertyClassDefinition(name, prop.NamePrivate, size, offset, propTypename, getAccessor, getMutator, Builtins.IsNullableProperty(prop));
+        return new PropertyClassDefinition(name, prop.NamePrivate, size, offset, propTypename, arrayDim, getAccessor, getMutator, Builtins.IsNullableProperty(prop));
     }
 }
