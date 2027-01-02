@@ -32,14 +32,12 @@ public class Dumper(
         {
             sb = new();
             Context.Builtins.AddHeader(sb);
-            if (Mod.Config.Schema == DumpSchema.Dynamic) Context.Builtins.AddBaseObjectDefinition(sb);
         }
         else
         {
             var outputFile = Path.Join(Context.DumpDirectory, "UObjectImpl.cs");
             var implWriter = new StringBuilder();
             Context.Builtins.AddHeader(implWriter);
-            if (Mod.Config.Schema == DumpSchema.Dynamic) Context.Builtins.AddBaseObjectDefinition(implWriter);
             File.WriteAllText(outputFile, implWriter.ToString());
         }
         

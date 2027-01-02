@@ -6,7 +6,7 @@
         <Nullable>enable</Nullable>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <PackageProjectUrl>https://github.com/RyoTune/UE.Toolkit</PackageProjectUrl>
-        <Version>1.11.2</Version>
+        <Version>1.12.0</Version>
     </PropertyGroup>
 
     <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
